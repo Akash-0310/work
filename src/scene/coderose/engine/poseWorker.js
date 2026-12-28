@@ -1,5 +1,5 @@
 // The pose worker: builds a sculpture and poses it frame after frame, off the page's
-// main thread (simulations like the cherry tree's wind take a good part of a frame).
+// main thread (the bouquet and its falling petals take a good part of a frame).
 // Messages in:  { type: 'build', id }  |  { type: 'pose', t, extra, buffer }
 // Messages out: { type: 'built', info, arrays }  |  { type: 'posed', buffer }  |  { type: 'error', message }
 import { getSculpture } from '../episodes/index.js'

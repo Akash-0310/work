@@ -10,6 +10,7 @@ import Moon from '../../Moon'
 import { MoonStream, Particles } from '../../Particles'
 import Rose from '../../rose/Rose'
 import Sculpture from '../../coderose/engine/Sculpture'
+import { getSculpture } from '../../coderose/episodes'
 import ShootingStars from '../../ShootingStars'
 import { Clouds, SkyDome, Stars } from '../../Sky'
 import Atmosphere from '../shared/Atmosphere'
@@ -107,7 +108,7 @@ export default function RoseScene({ quality }) {
       <Suspense fallback={null}>
         <MoonlightEnvironment />
         <Moon />
-        {roseStyle === 'classic' ? <Rose quality={quality} /> : <Sculpture id={roseStyle || 'code'} quality={quality} />}
+        {roseStyle === 'classic' ? <Rose quality={quality} /> : <Sculpture id={getSculpture(roseStyle) ? roseStyle : 'code'} quality={quality} />}
         <Ground quality={quality} />
       </Suspense>
       {particles && <Particles quality={quality} />}
