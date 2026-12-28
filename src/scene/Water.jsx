@@ -176,7 +176,8 @@ export default function Water({ quality, y, size = 600 }) {
   // the mirror is drawn at a fraction of the screen: sharp enough once rippled
   useEffect(() => {
     if (!mirror) return
-    const k = quality === 'high' ? 0.5 : 0.35
+    const cap = quality === 'high' ? 1024 : 640 // longest side, so big screens don't pay more
+    const k = Math.min(quality === 'high' ? 0.5 : 0.35, cap / (Math.max(width, height) * dpr))
     water.getRenderTarget().setSize(Math.round(width * dpr * k), Math.round(height * dpr * k))
   }, [water, mirror, quality, width, height, dpr])
 
