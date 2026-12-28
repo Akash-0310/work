@@ -1,0 +1,14 @@
+# Netlify / Cloudflare Pages: song, cover and photo files are content-hashed, so they can be cached forever.
+# The lists (music/manifest.json, photos/manifest.json) are revalidated on every visit so new items show up straight away.
+/music/a/*
+  Cache-Control: public, max-age=31536000, immutable
+/music/c/*
+  Cache-Control: public, max-age=31536000, immutable
+/music/manifest.json
+  Cache-Control: public, max-age=0, must-revalidate
+/photos/p/*
+  Cache-Control: public, max-age=31536000, immutable
+/photos/manifest.json
+  Cache-Control: public, max-age=0, must-revalidate
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable

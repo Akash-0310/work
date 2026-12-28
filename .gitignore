@@ -1,0 +1,9 @@
+node_modules/
+dist/
+# songs and photos are built from A/music and A/photo, never committed
+public/music/
+public/photos/
+.env
+.env.*
+*.log
+.DS_Store
