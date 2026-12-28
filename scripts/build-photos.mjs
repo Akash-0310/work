@@ -15,15 +15,19 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+// `--out <dir>` writes somewhere else, e.g. the media folder (npm run media)
+const args = process.argv.slice(2)
+const outIdx = args.indexOf('--out')
+const OUT_ARG = outIdx >= 0 ? args.splice(outIdx, 2)[1] : null
 const SRC = (() => {
-  if (process.argv[2]) return path.resolve(process.argv[2])
+  if (args[0]) return path.resolve(args[0])
   for (const name of ['photo', 'photos']) {
     const p = path.join(ROOT, '..', name)
     if (fs.existsSync(p)) return p
   }
   return path.join(ROOT, 'photos-src')
 })()
-const OUT = path.join(ROOT, 'public', 'photos')
+const OUT = OUT_ARG ? path.resolve(ROOT, OUT_ARG) : path.join(ROOT, 'public', 'photos')
 const OUT_IMG = path.join(OUT, 'p')
 const IMAGE_EXT = /\.(jpe?g|png|webp)$/i
 const BIG = 2.5 * 1048576

@@ -1,0 +1,24 @@
+# Production builds: every push to `main` on GitHub builds and publishes the site.
+# Songs and photos are NOT in the repo (it is public, and the songs are not ours to share).
+# They live on a separate Netlify site, uploaded by hand with `npm run media` (see README),
+# and are passed through here so they keep the site's own address: the music-reactive
+# visuals need same-origin audio.
+
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+[[redirects]]
+  from = "/music/*"
+  to = "https://rose-foru-media.netlify.app/music/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/photos/*"
+  to = "https://rose-foru-media.netlify.app/photos/:splat"
+  status = 200
+  force = true

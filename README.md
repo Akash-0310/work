@@ -53,7 +53,7 @@ Click any card or thumbnail to open the full-screen lightbox. Use ←/→, swipe
    - `manifest.json` is the playlist (a few KB), checked again on each visit so new songs appear straight away.
 3. Deploy as usual. The songs stream from your own site (the visualizer reacts to them) and load only when played.
 
-**Built-in photos:** put photos (JPG, PNG, WEBP) in `A/photo/` and run `npm run photos`. They are copied to `public/photos/` (content-hashed, cached forever, listed in `photos/manifest.json`) and appear in Memories, the 3D gallery and the journey for every visitor, in file-name order. They can't be deleted from the site. Keep each photo around 1600 px / under 1 MB so it loads fast; the script warns about anything over 2.5 MB. Photos dropped onto the page are still added, but only in that browser.
+**Built-in photos:** put photos (JPG, PNG, WEBP) in `A/photo/` and run `npm run media` (or `npm run photos` for `public/photos/`). They are copied to the media folder (content-hashed, cached forever, listed in `photos/manifest.json`) and appear in Memories, the 3D gallery and the journey for every visitor, in file-name order. They can't be deleted from the site. Keep each photo around 1600 px / under 1 MB so it loads fast; the script warns about anything over 2.5 MB. Photos dropped onto the page are still added, but only in that browser.
 
 **Optimisation:** if [ffmpeg](https://ffmpeg.org/download.html) is installed (or `FFMPEG_PATH` points to it), `npm run music` also:
 - re-encodes every song to a ~165 kbps VBR MP3, typically 40–70% smaller than a 320 kbps or WAV download, with no audible difference;
@@ -62,11 +62,11 @@ Click any card or thumbnail to open the full-screen lightbox. Use ←/→, swipe
 
 Without ffmpeg the files are copied unchanged, so download MP3s at 128–192 kbps. The script warns about WAV/FLAC files or anything over 15 MB. Re-runs are incremental: only new or changed songs are processed, and removed songs are deleted from `public/music/`.
 
-**Deploying:** any static host works. Run `npm run release` (builds the songs, then the site) and upload `dist/`.
-- **Netlify** and **Cloudflare Pages** read `public/_headers` (copied into `dist/`), which sets permanent caching for songs and covers.
-- **Vercel** reads `vercel.json`, which does the same.
-- Cloudflare Pages limits each file to 25 MB, which is far above an optimised song (~4–8 MB).
-- With hundreds of songs, keep an eye on your host's bandwidth allowance: every first play downloads the song once.
+**Deploying (Netlify, automatic):** every push to `main` on GitHub builds and publishes the site (`netlify.toml`). The repo holds only the code: songs and photos stay out of it and live on a second Netlify site, the media site, which the main site passes `/music/*` and `/photos/*` through to (same address, so the music-reactive visuals keep working).
+- Code changes: commit and `git push` to `main`. Netlify builds it (`npm run build`) and it goes live in a minute or two.
+- New songs or photos: put them in `A/music/` or `A/photo/`, run `npm run media`, and drag the folder `A/netlify-media` onto the media site's Deploys page. No code push is needed; the next visit picks them up.
+- The media site's address is set in `netlify.toml` (`rose-foru-media.netlify.app`); change both redirects there if it is named differently.
+- With hundreds of songs, keep an eye on Netlify's bandwidth allowance: every first play downloads the song once (passed-through files count on both sites).
 
 **Weather (optional):** the Mood panel can read the current weather through the free Open-Meteo API, using your location (with permission) or a typed city. It suggests moods and a matching ambience. It needs no API key.
 

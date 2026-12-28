@@ -3,8 +3,9 @@ import path from 'node:path'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
-// `npm run release` writes the songs straight into dist/music (they are stored only once, to save disk).
-// In dev, serve /music/* from dist/music when public/music doesn't exist, so songs still play locally.
+// Songs and photos are not part of the repo: `npm run media` builds them into ../netlify-media
+// (the separate media site, see netlify.toml). In dev, serve /music/* and /photos/* from there,
+// or from dist/ for older `npm run release` builds, unless public/ has its own copy.
 const TYPES = {
   '.json': 'application/json; charset=utf-8',
   '.mp3': 'audio/mpeg',
@@ -21,18 +22,25 @@ const TYPES = {
   '.webp': 'image/webp',
 }
 
-function musicFromDist() {
+function mediaFolders() {
   return {
-    name: 'music-from-dist',
+    name: 'media-folders',
     apply: 'serve',
     configureServer(server) {
       const root = server.config.root
-      const dir = path.join(root, 'dist', 'music')
-      server.middlewares.use('/music', (req, res, next) => {
-        if (fs.existsSync(path.join(root, 'public', 'music'))) return next() // the normal public/ copy wins
+      for (const kind of ['music', 'photos']) serveFolder(server, root, kind)
+    },
+  }
+}
+
+function serveFolder(server, root, kind) {
+  const media = path.join(root, '..', 'netlify-media', kind)
+  const dir = fs.existsSync(media) ? media : path.join(root, 'dist', kind)
+  server.middlewares.use(`/${kind}`, (req, res, next) => {
+        if (fs.existsSync(path.join(root, 'public', kind))) return next() // a public/ copy wins
         const rel = decodeURIComponent((req.url || '/').split('?')[0])
         const file = path.join(dir, rel)
-        if (!file.startsWith(dir + path.sep)) return next() // stay inside dist/music
+        if (!file.startsWith(dir + path.sep)) return next() // stay inside the folder
         let stat
         try {
           stat = fs.statSync(file)
@@ -65,13 +73,11 @@ function musicFromDist() {
         res.setHeader('Content-Length', stat.size)
         if (req.method === 'HEAD') return res.end()
         fs.createReadStream(file).pipe(res)
-      })
-    },
-  }
+  })
 }
 
 export default defineConfig({
-  plugins: [react(), musicFromDist()],
+  plugins: [react(), mediaFolders()],
   server: { host: true, port: 5173 },
   preview: { host: true },
   // the code sculptures' pose worker loads each sculpture on demand
