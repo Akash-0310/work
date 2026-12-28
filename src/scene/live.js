@@ -16,8 +16,11 @@ export const live = {
   moonGlow: 1, // animated brightness multiplier
   bloom: 0.9, // rose openness (0.9 rest, 1.1 tapped)
   time: 0,
-  // drag-to-turn for the centrepiece: yaw is endless, pitch is held within ±30°
+  // drag-to-turn: yaw is endless, pitch is held within Â±30Â°. The centrepiece and
+  // the moon turn separately: a drag that starts on the moon turns only the moon.
   turn: { yaw: 0, pitch: 0, vyaw: 0, dragging: false, shownYaw: 0, shownPitch: 0 },
+  moonTurn: { yaw: 0, pitch: 0, vyaw: 0, dragging: false, shownYaw: 0, shownPitch: 0 },
+  moonMesh: null, // set by Moon, so a drag can tell whether it started on it
 }
 
 export function layoutFor(aspect) {

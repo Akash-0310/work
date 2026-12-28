@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import { useApp } from '../store/useApp'
 import { CAM_Y, layoutFor, live, TARGET_Y } from './live'
 
-const TURN_PITCH = Math.PI / 6 // 30°
+const TURN_PITCH = Math.PI / 6 // 30Â°
 
 /**
  * Hand-built camera rig: dragging turns the centrepiece (Turntable) rather than the camera,
@@ -19,13 +19,25 @@ export default function CameraRig() {
   useEffect(() => {
     const dom = gl.domElement
     const st = s.current
+    // which thing a drag turns is decided where it starts: on the moon, or anywhere else
+    const ray = new THREE.Raycaster()
+    const ndc = new THREE.Vector2()
+    const startsOnMoon = (e) => {
+      const moon = live.moonMesh
+      if (!moon) return false
+      const r = dom.getBoundingClientRect()
+      ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1)
+      ray.setFromCamera(ndc, camera)
+      return ray.intersectObject(moon, false).length > 0
+    }
     const down = (e) => {
-      pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
+      const turn = startsOnMoon(e) ? live.moonTurn : live.turn
+      pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY, turn })
       if (pointers.current.size === 2) {
         const [a, b] = [...pointers.current.values()]
         pinch.current = Math.hypot(a.x - b.x, a.y - b.y)
       }
-      live.turn.vyaw = 0 // touching stops a spin
+      turn.vyaw = 0 // touching stops its spin
     }
     const move = (e) => {
       const w = window.innerWidth
@@ -44,8 +56,8 @@ export default function CameraRig() {
         if (pinch.current) st.tzoom = THREE.MathUtils.clamp(st.tzoom * (pinch.current / d), 0.6, 1.45)
         pinch.current = d
       } else {
-        // one finger / mouse drag turns the centrepiece (see Turntable), not the camera
-        const turn = live.turn
+        // one finger / mouse drag turns the centrepiece or the moon (see Turntable), not the camera
+        const turn = p.turn
         const dyaw = ((e.clientX - p.x) / w) * 3.2
         const dt = Math.max((e.timeStamp - (p.t ?? e.timeStamp - 16)) / 1000, 0.008)
         turn.yaw += dyaw
@@ -61,8 +73,10 @@ export default function CameraRig() {
     const up = (e) => {
       const p = pointers.current.get(e.pointerId)
       // a finger that stopped before lifting should not fling
-      if (p && e.timeStamp - (p.t ?? 0) > 90) live.turn.vyaw = 0
-      live.turn.dragging = false
+      if (p) {
+        if (e.timeStamp - (p.t ?? 0) > 90) p.turn.vyaw = 0
+        p.turn.dragging = false
+      }
       pointers.current.delete(e.pointerId)
       if (pointers.current.size < 2) pinch.current = 0
     }
@@ -83,7 +97,7 @@ export default function CameraRig() {
       window.removeEventListener('pointercancel', up)
       dom.removeEventListener('wheel', wheel)
     }
-  }, [gl])
+  }, [gl, camera])
 
   const target = useRef(new THREE.Vector3())
   const layoutCache = useRef({ aspect: 0, layout: null })

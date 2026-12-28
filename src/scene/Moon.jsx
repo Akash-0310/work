@@ -6,6 +6,7 @@ import { useApp } from '../store/useApp'
 import { useLibrary } from '../store/useLibrary'
 import { NOISE } from './glsl'
 import { layoutFor, live } from './live'
+import { stepTurn } from './Turntable'
 
 const MOON_R = 3.8
 
@@ -336,6 +337,12 @@ export default function Moon() {
   useEffect(() => {
     live.moonPos.copy(moonPos)
   }, [moonPos])
+  useEffect(() => {
+    live.moonMesh = meshRef.current
+    return () => {
+      if (live.moonMesh === meshRef.current) live.moonMesh = null
+    }
+  }, [])
 
   useFrame((state, dt) => {
     const t = state.clock.elapsedTime
@@ -347,8 +354,10 @@ export default function Moon() {
     live.moonGlow = THREE.MathUtils.damp(live.moonGlow, target, pulse > 0.05 ? 4 : 1.4, dt)
 
     moonU.uGlow.value = 1.55 * live.moonGlow
-    // it turns with the drag (like the centrepiece) and otherwise just rocks gently (libration)
-    const turn = live.turn
+    // a drag that starts on the moon turns it (on its own, apart from the centrepiece);
+    // otherwise it just rocks gently (libration)
+    const turn = live.moonTurn
+    stepTurn(turn, dt)
     meshRef.current.rotation.set(
       face.pitch + turn.shownPitch + Math.sin(t * 0.05) * 0.04,
       face.yaw + turn.shownYaw + Math.sin(t * 0.037) * 0.06,
