@@ -51,7 +51,9 @@ const ffmpeg = (args) => spawnSync(FFMPEG, ['-hide_banner', '-loglevel', 'error'
 const syncsafe = (b, o) => ((b[o] & 0x7f) << 21) | ((b[o + 1] & 0x7f) << 14) | ((b[o + 2] & 0x7f) << 7) | (b[o + 3] & 0x7f)
 const u32 = (b, o) => ((b[o] << 24) | (b[o + 1] << 16) | (b[o + 2] << 8) | b[o + 3]) >>> 0
 const decoderFor = (enc) => (enc === 1 ? 'utf-16' : enc === 2 ? 'utf-16be' : enc === 3 ? 'utf-8' : 'latin1')
-const decodeText = (d) => new TextDecoder(decoderFor(d[0])).decode(d.subarray(1)).replace(/\0+$/g, '').replace(/\0/g, ' / ')
+// UTF-16 text says its byte order with a BOM: FE FF is big-endian (some taggers write it)
+const decoderFor16 = (d) => (d[0] === 1 && d[1] === 0xfe && d[2] === 0xff ? 'utf-16be' : decoderFor(d[0]))
+const decodeText = (d) => new TextDecoder(decoderFor16(d)).decode(d.subarray(1)).replace(/^\ufeff/, '').replace(/\0+$/g, '').replace(/\0/g, ' / ')
 
 function decodePicture(data) {
   const enc = data[0]
