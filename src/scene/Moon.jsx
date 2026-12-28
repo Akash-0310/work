@@ -257,8 +257,9 @@ export default function Moon() {
         <sphereGeometry args={[MOON_R, 64, 48]} />
         <shaderMaterial vertexShader={moonVert} fragmentShader={moonFrag} uniforms={moonU} />
       </mesh>
-      {/* halo sits just behind the moon so the disc stays crisp */}
-      <mesh ref={haloRef} position={moonPos.clone().multiplyScalar(1.02)} renderOrder={-4}>
+      {/* halo sits just behind the moon so the disc stays crisp; halo and beam are on
+          layer 1 so the lake mirrors only the disc (the water draws its own moon path) */}
+      <mesh ref={haloRef} position={moonPos.clone().multiplyScalar(1.02)} renderOrder={-4} layers={1}>
         <planeGeometry args={[1, 1]} />
         <shaderMaterial
           vertexShader={`varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`}
@@ -269,7 +270,7 @@ export default function Moon() {
           blending={THREE.AdditiveBlending}
         />
       </mesh>
-      <mesh ref={beamRef} geometry={beam.geo} position={beam.mid} quaternion={beam.q} renderOrder={3}>
+      <mesh ref={beamRef} geometry={beam.geo} position={beam.mid} quaternion={beam.q} renderOrder={3} layers={1}>
         <shaderMaterial
           vertexShader={beamVert}
           fragmentShader={beamFrag}

@@ -8,7 +8,10 @@ const skyVert = /* glsl */ `
 varying vec3 vDir;
 void main(){
   vDir = normalize(position);
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  // drawn far away around whichever camera renders it (the lake's mirror camera
+  // too), so the sky is never cut off by the water plane
+  gl_Position = projectionMatrix * viewMatrix * vec4(cameraPosition + vDir * 1500.0, 1.0);
+  gl_Position.z = min(gl_Position.z, gl_Position.w * 0.9999); // never far-clipped (the lake's mirror camera tilts its far plane)
 }`
 
 const skyFrag = /* glsl */ `
@@ -18,10 +21,13 @@ varying vec3 vDir;
 ${NOISE}
 void main(){
   vec3 d = normalize(vDir);
+  // below the horizon the dome shows the sky as the lake would mirror it, so the
+  // far water (past the camera's far plane) runs into it without a seam
+  float below = step(d.y, 0.0);
+  d.y = abs(d.y);
   float h = d.y;
   vec3 col = mix(uHorizon, uMid, smoothstep(-0.03, 0.3, h));
   col = mix(col, uZenith, smoothstep(0.3, 0.95, h));
-  col = mix(col, uHorizon * 0.85, smoothstep(0.0, -0.08, h));
 
   // drifting nebula veils
   float n = fbm3lite(d * 2.3 + vec3(uTime * 0.004, 0.0, 0.0));
@@ -37,6 +43,7 @@ void main(){
   float md = max(dot(d, uMoonDir), 0.0);
   col += vec3(0.55, 0.62, 0.85) * (pow(md, 80.0) * 0.6 + pow(md, 10.0) * 0.1 + pow(md, 3.0) * 0.03) * uMoonGlow;
 
+  col *= 1.0 - below * 0.12;
   col += (hash12(gl_FragCoord.xy + uTime) - 0.5) / 255.0; // dither against banding
   gl_FragColor = vec4(col, 1.0);
 }`
@@ -52,8 +59,9 @@ void main(){
   vTw = tw * smoothstep(-0.02, 0.18, dir.y);
   vColor = aColor;
   vBig = step(3.6, aSize);
-  vec4 mv = modelViewMatrix * vec4(position, 1.0);
+  vec4 mv = viewMatrix * vec4(cameraPosition + mat3(modelMatrix) * position * 15.0, 1.0);
   gl_Position = projectionMatrix * mv;
+  gl_Position.z = min(gl_Position.z, gl_Position.w * 0.9999); // never far-clipped (the lake's mirror camera tilts its far plane)
   gl_PointSize = aSize * uPixelRatio * (vBig > 0.5 ? 3.2 : 2.0);
 }`
 
@@ -165,6 +173,7 @@ void main(){
   vec4 w = modelMatrix * vec4(position, 1.0);
   vWorld = w.xyz;
   gl_Position = projectionMatrix * viewMatrix * w;
+  gl_Position.z = min(gl_Position.z, gl_Position.w * 0.9999); // never far-clipped (the lake's mirror camera tilts its far plane)
 }`
 
 const cloudFrag = /* glsl */ `
@@ -178,6 +187,8 @@ void main(){
   float n = fbm(p + warp * 1.3);
   float a = smoothstep(uThreshold, uThreshold + 0.35, n);
   a *= smoothstep(0.0, 0.3, vUv.y) * smoothstep(1.0, 0.55, vUv.y) * smoothstep(0.0, 0.18, vUv.x) * smoothstep(1.0, 0.82, vUv.x);
+  // the planes reach below the horizon: keep clouds above it, as seen from the eye
+  a *= smoothstep(0.005, 0.05, normalize(vWorld - cameraPosition).y);
   float lit = exp(-distance(vWorld.xy, uMoonPos.xy) * 0.055);
   vec3 col = mix(uTint, uLight, 0.08 + lit * 0.7) * (0.22 + n * 0.38);
   // silver lining on thin edges near the moon
@@ -212,30 +223,47 @@ function CloudLayer({ position, size, scale, speed, opacity, seed, threshold = 0
   )
 }
 
+// Low mist over the water, a cheap stand-in for volumetric light: it gets thicker
+// the flatter you look through it, and it lights up toward the moon (moonlight
+// scatters forward through fine droplets).
 const mistFrag = /* glsl */ `
-uniform float uTime, uOpacity; uniform vec3 uColor;
+uniform float uTime, uOpacity, uMoonGlow; uniform vec3 uColor, uMoonCol, uMoonPos;
 varying vec2 vUv; varying vec3 vWorld;
 ${NOISE}
 void main(){
   vec2 p = vWorld.xz * 0.12 + vec2(uTime * 0.02, uTime * 0.008);
   float n = fbm(p + vnoise(p * 0.7 - uTime * 0.01));
   float r = length(vUv - 0.5) * 2.0;
-  float a = smoothstep(0.35, 0.8, n) * smoothstep(1.0, 0.3, r) * uOpacity;
-  gl_FragColor = vec4(uColor * (0.6 + n * 0.6), a);
+  vec3 V = normalize(vWorld - cameraPosition);
+  float thick = min(1.0 / max(abs(V.y), 0.06), 7.0) / 3.0;
+  float a = smoothstep(0.32, 0.8, n) * smoothstep(1.0, 0.3, r) * uOpacity * thick;
+  float toMoon = max(dot(V, normalize(uMoonPos - vWorld)), 0.0);
+  float scatter = pow(toMoon, 8.0) * 1.4 + pow(toMoon, 2.0) * 0.25;
+  vec3 col = uColor * (0.6 + n * 0.6) + uMoonCol * scatter * uMoonGlow * (0.5 + n);
+  gl_FragColor = vec4(col, clamp(a, 0.0, 0.6));
 }`
 
-function Mist({ y, opacity }) {
+function Mist({ y, opacity, z = -4, size = [60, 50] }) {
   const uniforms = useMemo(
-    () => ({ uTime: { value: 0 }, uOpacity: { value: opacity }, uColor: { value: new THREE.Color('#8f98c8') } }),
+    () => ({
+      uTime: { value: 0 },
+      uOpacity: { value: opacity },
+      uMoonGlow: { value: 1 },
+      uColor: { value: new THREE.Color('#8f98c8') },
+      uMoonCol: { value: new THREE.Color('#9aa6d8') },
+      uMoonPos: { value: live.moonPos },
+    }),
     [opacity],
   )
   useFrame((s) => {
     uniforms.uTime.value = s.clock.elapsedTime * live.intensity
-    uniforms.uColor.value.copy(live.accent).lerp(live.particle, 0.35).multiplyScalar(0.3)
+    uniforms.uMoonGlow.value = live.moonGlow
+    // haze colour: the horizon, so mist lightens what lies behind it instead of greying it
+    uniforms.uColor.value.copy(live.horizon).lerp(live.particle, 0.12).multiplyScalar(0.9)
   })
   return (
-    <mesh position={[0, y, -4]} rotation-x={-Math.PI / 2} renderOrder={2}>
-      <planeGeometry args={[60, 50]} />
+    <mesh position={[0, y, z]} rotation-x={-Math.PI / 2} renderOrder={2}>
+      <planeGeometry args={size} />
       <shaderMaterial vertexShader={cloudVert} fragmentShader={mistFrag} uniforms={uniforms} transparent depthWrite={false} />
     </mesh>
   )
@@ -250,8 +278,10 @@ export function Clouds({ quality }) {
       <CloudLayer position={[6, 12, -30]} size={[110, 28]} scale={1.1} speed={0.012} opacity={0.35} seed={3.7} threshold={0.6} />
       {quality !== 'low' && (
         <>
-          <Mist y={-3.05} opacity={0.14} />
-          <Mist y={-2.55} opacity={0.07} />
+          <Mist y={-3.15} opacity={0.12} />
+          <Mist y={-2.75} opacity={0.07} />
+          {/* a far bank toward the horizon, where the moonlight catches it */}
+          <Mist y={-2.9} opacity={0.05} z={-34} size={[150, 50]} />
         </>
       )}
     </group>

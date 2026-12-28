@@ -1,9 +1,9 @@
-import { MeshReflectorMaterial } from '@react-three/drei'
-import { useFrame } from '@react-three/fiber'
-import { useMemo } from 'react'
+import { useFrame, useThree } from '@react-three/fiber'
+import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import { levels } from '../audio/engine'
 import { live } from './live'
+import Water from './Water'
 
 export const GROUND_Y = -3.45
 
@@ -19,6 +19,10 @@ void main(){
 }`
 
 export default function Ground({ quality }) {
+  const camera = useThree((s) => s.camera)
+  useEffect(() => {
+    camera.layers.enable(1)
+  }, [camera])
   const uniforms = useMemo(
     () => ({ uColor: { value: new THREE.Color() }, uTime: { value: 0 }, uLevel: { value: 0 }, uBeat: { value: 0 } }),
     [],
@@ -32,28 +36,9 @@ export default function Ground({ quality }) {
 
   return (
     <group>
-      <mesh rotation-x={-Math.PI / 2} position-y={GROUND_Y}>
-        <planeGeometry args={[240, 240]} />
-        {quality === 'low' ? (
-          <meshStandardMaterial color="#04050c" roughness={0.3} metalness={0.85} />
-        ) : (
-          <MeshReflectorMaterial
-            blur={[240, 70]}
-            resolution={quality === 'high' ? 512 : 256}
-            mixBlur={0.85}
-            mixStrength={2.6}
-            mixContrast={1}
-            roughness={0.9}
-            depthScale={0.8}
-            minDepthThreshold={0.35}
-            maxDepthThreshold={1.4}
-            color="#06081a"
-            metalness={0.55}
-            mirror={0.7}
-          />
-        )}
-      </mesh>
-      <mesh rotation-x={-Math.PI / 2} position-y={GROUND_Y + 0.02} renderOrder={4}>
+      <Water quality={quality} y={GROUND_Y} />
+      {/* layer 1: drawn by the main camera, left out of the mirror (it lies on the water) */}
+      <mesh rotation-x={-Math.PI / 2} position-y={GROUND_Y + 0.02} renderOrder={4} layers={1}>
         <planeGeometry args={[11, 11]} />
         <shaderMaterial
           vertexShader={`varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`}
