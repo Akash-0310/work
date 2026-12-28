@@ -4,8 +4,10 @@ import * as THREE from 'three'
 import { useApp } from '../store/useApp'
 import { CAM_Y, layoutFor, live, TARGET_Y } from './live'
 
+const TURN_PITCH = Math.PI / 6 // 30°
+
 /**
- * Hand-built orbit rig: drag to look around the rose (springs home when idle),
+ * Hand-built camera rig: dragging turns the centrepiece (Turntable) rather than the camera,
  * wheel / pinch to zoom, gentle pointer parallax, slow auto-orbit in cinematic mode.
  */
 export default function CameraRig() {
@@ -23,6 +25,7 @@ export default function CameraRig() {
         const [a, b] = [...pointers.current.values()]
         pinch.current = Math.hypot(a.x - b.x, a.y - b.y)
       }
+      live.turn.vyaw = 0 // touching stops a spin
     }
     const move = (e) => {
       const w = window.innerWidth
@@ -41,14 +44,25 @@ export default function CameraRig() {
         if (pinch.current) st.tzoom = THREE.MathUtils.clamp(st.tzoom * (pinch.current / d), 0.6, 1.45)
         pinch.current = d
       } else {
-        st.taz = THREE.MathUtils.clamp(st.taz - ((e.clientX - p.x) / w) * 3.2, -1.25, 1.25)
-        st.tel = THREE.MathUtils.clamp(st.tel + ((e.clientY - p.y) / h) * 1.6, -0.15, 0.55)
+        // one finger / mouse drag turns the centrepiece (see Turntable), not the camera
+        const turn = live.turn
+        const dyaw = ((e.clientX - p.x) / w) * 3.2
+        const dt = Math.max((e.timeStamp - (p.t ?? e.timeStamp - 16)) / 1000, 0.008)
+        turn.yaw += dyaw
+        turn.vyaw = THREE.MathUtils.lerp(turn.vyaw, dyaw / dt, 0.35)
+        turn.pitch = THREE.MathUtils.clamp(turn.pitch + ((e.clientY - p.y) / h) * 2.2, -TURN_PITCH, TURN_PITCH)
+        turn.dragging = true
         p.x = e.clientX
         p.y = e.clientY
+        p.t = e.timeStamp
       }
       st.lastInput = performance.now()
     }
     const up = (e) => {
+      const p = pointers.current.get(e.pointerId)
+      // a finger that stopped before lifting should not fling
+      if (p && e.timeStamp - (p.t ?? 0) > 90) live.turn.vyaw = 0
+      live.turn.dragging = false
       pointers.current.delete(e.pointerId)
       if (pointers.current.size < 2) pinch.current = 0
     }

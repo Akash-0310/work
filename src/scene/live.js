@@ -16,6 +16,8 @@ export const live = {
   moonGlow: 1, // animated brightness multiplier
   bloom: 0.9, // rose openness (0.9 rest, 1.1 tapped)
   time: 0,
+  // drag-to-turn for the centrepiece: yaw is endless, pitch is held within ±30°
+  turn: { yaw: 0, pitch: 0, vyaw: 0, dragging: false },
 }
 
 export function layoutFor(aspect) {

@@ -14,6 +14,7 @@ import { getSculpture } from '../../coderose/episodes'
 import ShootingStars from '../../ShootingStars'
 import { Clouds, SkyDome, Stars } from '../../Sky'
 import Atmosphere from '../shared/Atmosphere'
+import Turntable from '../../Turntable'
 
 // The original world: a rose under the moon, with memories orbiting it.
 
@@ -108,7 +109,9 @@ export default function RoseScene({ quality }) {
       <Suspense fallback={null}>
         <MoonlightEnvironment />
         <Moon />
-        {roseStyle === 'classic' ? <Rose quality={quality} /> : <Sculpture id={getSculpture(roseStyle) ? roseStyle : 'code'} quality={quality} />}
+        <Turntable>
+          {roseStyle === 'classic' ? <Rose quality={quality} /> : <Sculpture id={getSculpture(roseStyle) ? roseStyle : 'code'} quality={quality} />}
+        </Turntable>
         <Ground quality={quality} />
       </Suspense>
       {particles && <Particles quality={quality} />}

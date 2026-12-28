@@ -10,7 +10,7 @@ export const SCENES = [
     label: 'Moonlit Rose',
     icon: '🌹',
     line: 'a rose under the moon, blooming for you',
-    hint: 'touch the moon to open your memories · touch the rose to make it bloom',
+    hint: 'touch the moon to open your memories · touch the rose to make it bloom · drag to turn it',
     ambient: null, // an ambience id here would switch the sound on when this world opens
     memories3d: true, // photos float around the rose; other worlds use the slideshow
     load: () => import('./rose/RoseScene'),
