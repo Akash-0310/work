@@ -55,7 +55,8 @@ export function prepare(ep) {
     const [string, x] = typedLine(Math.max(moment, 0), ep.formed)
     for (let i = from; i < to; i++) {
       const pick = text.column[i] % string.length
-      a[i * 4 + 1] = layer(string[pick])
+      // an episode may spell a word instead of quoting code: it repeats along the row
+      a[i * 4 + 1] = layer(ep.letters ? ep.letters[text.column[i] % ep.letters.length] : string[pick])
       b[i * 4 + 3] = x[pick % x.length]
     }
   }
@@ -124,6 +125,7 @@ export function prepare(ep) {
     settle: ep.settle ?? [0.45, 0.8],
     sparkle: ep.sparkle ?? 1,
     swap: ep.swap ?? [0.62, -1.0],
+    letters: ep.letters || '',
     hollow: ep.hollow ?? 1,
     nearTint: !!ep.nearTint,
     place: { tilt: 0, ...ep.place },

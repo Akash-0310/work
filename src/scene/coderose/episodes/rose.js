@@ -281,6 +281,8 @@ export default function build() {
     lights: { key: [-0.5, 0.95, 0.7], ambient: 0.42 },
     lightTarget: [0, -0.3, 0],
     restTime: 11,
+    // the Unique rose is written only in the letters of her name, repeating along every row
+    letters: 'aastha',
     cues: [
       [0.0, roseSource, 'growStem'],
       [1.3, roseSource, 'growLeaves'],

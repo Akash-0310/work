@@ -37,6 +37,7 @@ uniform vec3 u_palette[48]; // shade, deep, pale of every part
 uniform float u_ramped[16];
 uniform vec2 u_swap;
 uniform float u_dense[8], u_sparse[8], u_ramp[8];
+uniform float u_lettersOnly;
 uniform vec3 u_srcBase, u_srcRight;
 uniform float u_srcScale;
 uniform sampler2D u_depth;  // view depth of the dark sheets, minus u_zRef
@@ -197,7 +198,7 @@ void main() {
     }
     float tick = floor(t * 9.0 + seed * 9.0);
     if (hash(tick * 0.17 + seed * 13.0) > 1.0 - 0.015 * u_life)
-        ch = 1.0 + floor(hash(tick + seed) * 93.0);
+        ch = u_lettersOnly > 0.5 ? u_dense[int(hash(tick + seed) * 7.99)] : 1.0 + floor(hash(tick + seed) * 93.0);
 
     int m = part * 3;
     vec3 body = mix(u_palette[m + 1], u_palette[m + 2], tone);

@@ -116,9 +116,11 @@ function assemble({ info, arrays }, color) {
       u_nearOn: { value: info.nearTint ? 1 : 0 },
       u_ramped: { value: perPart((p) => (p.ramp ? 1 : 0)) },
       u_swap: { value: new THREE.Vector2(...info.swap) },
-      u_dense: { value: layers(DENSE) },
-      u_sparse: { value: layers(SPARSE) },
-      u_ramp: { value: layers(RAMP) },
+      // a word-only sculpture swaps, ramps and re-types among its own letters
+      u_dense: { value: layers(info.letters ? eight(info.letters) : DENSE) },
+      u_sparse: { value: layers(info.letters ? eight(info.letters) : SPARSE) },
+      u_ramp: { value: layers(info.letters ? eight(info.letters) : RAMP) },
+      u_lettersOnly: { value: info.letters ? 1 : 0 },
       u_srcBase: { value: new THREE.Vector3() },
       u_srcRight: { value: new THREE.Vector3(1, 0, 0) },
       u_srcScale: { value: 0.002 },
@@ -195,6 +197,9 @@ function assemble({ info, arrays }, color) {
 }
 
 /** A code sculpture by id (see ../episodes): built in a worker, then brought to life. */
+/** A word repeated (or cut) to exactly eight characters, for the shader's swap tables. */
+const eight = (w) => w.repeat(Math.ceil(8 / w.length)).slice(0, 8)
+
 export default function Sculpture({ id, quality }) {
   const [sculpture, setSculpture] = useState(null)
   const worker = useRef(null)
