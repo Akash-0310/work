@@ -1,0 +1,4 @@
+Moon colour and elevation maps: NASA's Scientific Visualization Studio,
+CGI Moon Kit (https://svs.gsfc.nasa.gov/4720), from Lunar Reconnaissance
+Orbiter LROC and LOLA data. NASA imagery is in the public domain.
+Files: lroc_color_poles_1k.jpg -> moon-color.jpg, ldem_3_8bit.jpg -> moon-height.jpg

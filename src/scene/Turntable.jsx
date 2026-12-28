@@ -22,6 +22,8 @@ export default function Turntable({ children, pivotY = TARGET_Y }) {
     s.yaw = THREE.MathUtils.damp(s.yaw, t.yaw, 12, dt)
     s.pitch = THREE.MathUtils.damp(s.pitch, t.pitch, 10, dt)
     ref.current.rotation.set(s.pitch, s.yaw, 0)
+    t.shownYaw = s.yaw // the moon turns with the same gesture
+    t.shownPitch = s.pitch
   }, -1) // before the centrepiece's own frame work, which reads its world matrix
   return (
     <group ref={ref} position={[0, pivotY, 0]}>

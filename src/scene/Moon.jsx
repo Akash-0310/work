@@ -1,5 +1,5 @@
 import { useFrame, useThree } from '@react-three/fiber'
-import { useEffect, useMemo, useRef } from 'react'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { levels } from '../audio/engine'
 import { useApp } from '../store/useApp'
@@ -104,6 +104,92 @@ function moonTexture() {
   return tex
 }
 
+/**
+ * Object-space normal map from an elevation map (equirectangular, like the sphere's
+ * uvs): the slope east and north of every texel tilts the sphere's own normal, so
+ * craters and basin rims catch the light near the terminator.
+ */
+function normalsFromHeight(image, strength = 0.055) {
+  const W = image.width
+  const H = image.height
+  const c = document.createElement('canvas')
+  c.width = W
+  c.height = H
+  const g = c.getContext('2d', { willReadFrequently: true })
+  g.drawImage(image, 0, 0)
+  const src = g.getImageData(0, 0, W, H).data
+  const h = (x, y) => src[(((y + H) % H) * W + ((x + W) % W)) * 4] / 255
+  const out = new Uint8Array(W * H * 4)
+  const dPhi = (Math.PI * 2) / W
+  const dTh = Math.PI / H
+  for (let y = 0; y < H; y++) {
+    const th = ((y + 0.5) / H) * Math.PI
+    const st = Math.max(Math.sin(th), 0.05)
+    const ct = Math.cos(th)
+    const yy = Math.min(Math.max(y, 1), H - 2)
+    for (let x = 0; x < W; x++) {
+      const ph = ((x + 0.5) / W) * Math.PI * 2
+      const sp = Math.sin(ph)
+      const cp = Math.cos(ph)
+      // sphere normal, east and north directions, as three.js lays out SphereGeometry
+      const n = [-cp * st, ct, sp * st]
+      const e = [sp, 0, cp]
+      const no = [cp * ct, st, -sp * ct]
+      const sx = ((h(x + 1, yy) - h(x - 1, yy)) / (2 * dPhi * st)) * strength
+      const sy = ((h(x, yy - 1) - h(x, yy + 1)) / (2 * dTh)) * strength
+      let nx = n[0] - sx * e[0] - sy * no[0]
+      let ny = n[1] - sx * e[1] - sy * no[1]
+      let nz = n[2] - sx * e[2] - sy * no[2]
+      const l = Math.hypot(nx, ny, nz)
+      nx /= l
+      ny /= l
+      nz /= l
+      const i = (y * W + x) * 4
+      out[i] = (nx * 0.5 + 0.5) * 255
+      out[i + 1] = (ny * 0.5 + 0.5) * 255
+      out[i + 2] = (nz * 0.5 + 0.5) * 255
+      out[i + 3] = 255
+    }
+  }
+  const tex = new THREE.DataTexture(out, W, H)
+  tex.wrapS = THREE.RepeatWrapping
+  tex.flipY = true // same orientation as the colour map loaded from an image
+  tex.magFilter = THREE.LinearFilter
+  tex.minFilter = THREE.LinearMipmapLinearFilter
+  tex.generateMipmaps = true
+  tex.needsUpdate = true
+  return tex
+}
+
+/** NASA's LRO maps of the real Moon (public/moon/CREDIT.txt); the painted one stays if they fail. */
+function useLunarMaps(onReady) {
+  useEffect(() => {
+    let dead = false
+    const base = `${import.meta.env.BASE_URL}moon/`
+    const load = (f) =>
+      new Promise((res, rej) => {
+        const img = new Image()
+        img.onload = () => res(img)
+        img.onerror = rej
+        img.src = base + f
+      })
+    Promise.all([load('moon-color.jpg'), load('moon-height.jpg')])
+      .then(([color, height]) => {
+        if (dead) return
+        const map = new THREE.Texture(color)
+        map.colorSpace = THREE.SRGBColorSpace
+        map.wrapS = THREE.RepeatWrapping
+        map.anisotropy = 8
+        map.needsUpdate = true
+        onReady(map, normalsFromHeight(height))
+      })
+      .catch(() => {})
+    return () => {
+      dead = true
+    }
+  }, [onReady])
+}
+
 const moonVert = /* glsl */ `
 varying vec2 vUv; varying vec3 vN; varying vec3 vV;
 void main(){
@@ -114,17 +200,32 @@ void main(){
   gl_Position = projectionMatrix * mv;
 }`
 
+// Moon dust is not shiny and barely darkens toward the edge: Lommel-Seeliger
+// scattering (a full moon looks like a flat disc) with a little Lambert for relief.
+// Sunlight comes from a fixed direction in the world, so the phase stays put while
+// the globe turns under it; the night side keeps a faint blue earthshine.
 const moonFrag = /* glsl */ `
-uniform sampler2D uMap; uniform float uGlow; uniform vec3 uTint;
+uniform sampler2D uMap, uNormal; uniform float uGlow, uRelief, uReal; uniform vec3 uTint, uSun;
+uniform mat3 uObjToView;
 varying vec2 vUv; varying vec3 vN; varying vec3 vV;
 void main(){
-  vec3 tex = texture2D(uMap, vUv).rgb;
-  vec3 n = normalize(vN);
-  float ndv = max(dot(n, normalize(vV)), 0.0);
-  float limb = 0.5 + 0.5 * pow(ndv, 0.55);
-  float lit = smoothstep(-0.45, 0.55, dot(n, normalize(vec3(-0.5, 0.35, 0.8))));
-  vec3 col = tex * uTint * limb * mix(0.18, 1.0, lit) * uGlow;
-  col += uTint * pow(1.0 - ndv, 3.0) * 0.5 * uGlow;
+  vec3 albedo = texture2D(uMap, vUv).rgb;
+  // the survey map is flat-lit and grey: give the seas and highlands their real contrast
+  albedo = mix(albedo, pow(albedo, vec3(1.3)) * 1.3, uReal);
+  vec3 g = normalize(vN);
+  vec3 bumped = normalize(uObjToView * (texture2D(uNormal, vUv).xyz * 2.0 - 1.0));
+  vec3 n = normalize(mix(g, bumped, uRelief));
+  vec3 L = normalize((viewMatrix * vec4(uSun, 0.0)).xyz);
+  vec3 V = normalize(vV);
+  float mu0 = dot(n, L);
+  float mu = max(dot(g, V), 0.0);
+  float ls = mu0 > 0.0 ? 2.0 * mu0 / (mu0 + mu + 1e-4) : 0.0;
+  float day = mix(ls, max(mu0, 0.0) * 1.6, 0.3);
+  // a soft terminator, the width of the sun's disc seen from the moon
+  day *= smoothstep(-0.02, 0.06, dot(g, L));
+  vec3 earthshine = vec3(0.6, 0.7, 0.95) * 0.035 * smoothstep(0.1, -0.3, dot(g, L));
+  // a bright disc against the night: it should bloom a little, as the eye sees it
+  vec3 col = albedo * uTint * (day * uGlow * mix(1.0, 1.9, uReal) + earthshine);
   gl_FragColor = vec4(col, 1.0);
 }`
 
@@ -139,7 +240,7 @@ void main(){
   float glow = exp(-r * r * 7.0) * 0.55 + exp(-r * 3.2) * 0.3;
   // slow rotating light rays
   float rays = vnoise(vec2(a * 6.0 + uTime * 0.03, uTime * 0.05)) * vnoise(vec2(a * 15.0 - uTime * 0.02, 3.1));
-  rays = pow(rays, 1.6) * exp(-r * 2.2) * 0.55 * smoothstep(0.12, 0.3, r);
+  rays = pow(rays, 1.6) * exp(-r * 2.2) * 0.18 * smoothstep(0.12, 0.3, r); // faint: real moonlight has no spokes
   float v = (glow + rays) * uIntensity * smoothstep(1.0, 0.75, r);
   gl_FragColor = vec4(uColor * v, v);
 }`
@@ -180,7 +281,43 @@ export default function Moon() {
   const hovered = useRef(false)
   const pulseAt = useApp((s) => s.moonPulseAt)
 
-  const moonU = useMemo(() => ({ uMap: { value: tex }, uGlow: { value: 1.6 }, uTint: { value: new THREE.Color('#f1f2ff') } }), [tex])
+  const flat = useMemo(() => new THREE.DataTexture(new Uint8Array([128, 128, 255, 255]), 1, 1), [])
+  const moonU = useMemo(
+    () => ({
+      uMap: { value: tex },
+      uNormal: { value: flat },
+      uRelief: { value: 0 },
+      uReal: { value: 0 },
+      uGlow: { value: 1.6 },
+      uTint: { value: new THREE.Color('#f1f2ff') },
+      uSun: { value: new THREE.Vector3(-0.5, 0.35, 0.8) },
+      uObjToView: { value: new THREE.Matrix3() },
+    }),
+    [tex, flat],
+  )
+  const onMaps = useCallback(
+    (map, normals) => {
+      moonU.uMap.value = map
+      moonU.uNormal.value = normals
+      moonU.uRelief.value = 1
+      moonU.uReal.value = 1
+    },
+    [moonU],
+  )
+  useLunarMaps(onMaps)
+  useEffect(
+    () => () => {
+      flat.dispose()
+      if (moonU.uMap.value !== tex) moonU.uMap.value.dispose()
+      if (moonU.uNormal.value !== flat) moonU.uNormal.value.dispose()
+    },
+    [flat, moonU, tex],
+  )
+  // the near side faces the viewer, as it always does (the moon is tidally locked)
+  const face = useMemo(() => {
+    const to = new THREE.Vector3(0, 1.2, 7).sub(moonPos).normalize()
+    return { yaw: -Math.PI / 2 + Math.atan2(to.x, to.z), pitch: Math.asin(-to.y) }
+  }, [moonPos])
   const haloU = useMemo(() => ({ uIntensity: { value: 1 }, uTime: { value: 0 }, uColor: { value: new THREE.Color('#c8d4ff') } }), [])
   const beamU = useMemo(() => ({ uIntensity: { value: 0.05 }, uTime: { value: 0 }, uColor: { value: new THREE.Color('#c8d4ff') } }), [])
 
@@ -210,7 +347,15 @@ export default function Moon() {
     live.moonGlow = THREE.MathUtils.damp(live.moonGlow, target, pulse > 0.05 ? 4 : 1.4, dt)
 
     moonU.uGlow.value = 1.55 * live.moonGlow
-    meshRef.current.rotation.y += dt * 0.012
+    // it turns with the drag (like the centrepiece) and otherwise just rocks gently (libration)
+    const turn = live.turn
+    meshRef.current.rotation.set(
+      face.pitch + turn.shownPitch + Math.sin(t * 0.05) * 0.04,
+      face.yaw + turn.shownYaw + Math.sin(t * 0.037) * 0.06,
+      0,
+    )
+    // sunlight from the upper left as seen from here, fixed in the world
+    moonU.uSun.value.set(-0.5, 0.35, 0.8).applyQuaternion(state.camera.quaternion).normalize()
     haloU.uTime.value = t
     haloU.uIntensity.value = 0.85 * live.moonGlow
     haloU.uColor.value.copy(MOONLIGHT).lerp(live.glow, 0.18)
@@ -220,6 +365,15 @@ export default function Moon() {
     beamU.uIntensity.value = THREE.MathUtils.damp(beamU.uIntensity.value, 0.02 + pulse * 0.14 + (galleryOpen ? 0.025 : 0), 3, dt)
     beamU.uColor.value.copy(MOONLIGHT).lerp(live.glow, 0.25)
   })
+
+  const mv = useMemo(() => new THREE.Matrix4(), [])
+  const onBeforeMoon = useCallback(
+    (renderer, scene, camera, geometry, material) => {
+      mv.multiplyMatrices(camera.matrixWorldInverse, meshRef.current.matrixWorld)
+      material.uniforms.uObjToView.value.getNormalMatrix(mv)
+    },
+    [mv],
+  )
 
   const onClick = (e) => {
     if (e.delta > 8) return
@@ -243,6 +397,7 @@ export default function Moon() {
       <mesh
         ref={meshRef}
         position={moonPos}
+        onBeforeRender={onBeforeMoon}
         onClick={onClick}
         onPointerOver={(e) => {
           e.stopPropagation()
@@ -254,7 +409,7 @@ export default function Moon() {
           document.body.style.cursor = ''
         }}
       >
-        <sphereGeometry args={[MOON_R, 64, 48]} />
+        <sphereGeometry args={[MOON_R, 96, 64]} />
         <shaderMaterial vertexShader={moonVert} fragmentShader={moonFrag} uniforms={moonU} />
       </mesh>
       {/* halo sits just behind the moon so the disc stays crisp; halo and beam are on

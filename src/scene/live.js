@@ -17,7 +17,7 @@ export const live = {
   bloom: 0.9, // rose openness (0.9 rest, 1.1 tapped)
   time: 0,
   // drag-to-turn for the centrepiece: yaw is endless, pitch is held within ±30°
-  turn: { yaw: 0, pitch: 0, vyaw: 0, dragging: false },
+  turn: { yaw: 0, pitch: 0, vyaw: 0, dragging: false, shownYaw: 0, shownPitch: 0 },
 }
 
 export function layoutFor(aspect) {
