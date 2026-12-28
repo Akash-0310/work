@@ -74,6 +74,8 @@ export default defineConfig({
   plugins: [react(), musicFromDist()],
   server: { host: true, port: 5173 },
   preview: { host: true },
+  // the code sculptures' pose worker loads each sculpture on demand
+  worker: { format: 'es' },
   build: {
     chunkSizeWarningLimit: 1600,
     rollupOptions: {

@@ -87,7 +87,7 @@ function Experience({ onReady }) {
           <World key={shown} quality={quality} />
           <ReadySignal key={`ready-${shown}`} onReady={onWorldReady} />
         </Suspense>
-        <Effects quality={quality} preset={(roseStyle === 'code' && world.codeEffects) || world.effects} />
+        <Effects quality={quality} preset={(roseStyle !== 'classic' && world.codeEffects) || world.effects} />
         <ReadySignal onReady={onReady} />
       </Canvas>
       <div className={`scene-veil ${veil ? 'is-on' : ''}`} aria-hidden />

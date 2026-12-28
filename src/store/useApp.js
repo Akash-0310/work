@@ -8,7 +8,7 @@ export const selectQuality = (s) => (s.settings.quality === 'auto' ? s.autoQuali
 export const DEFAULT_SETTINGS = {
   scene: DEFAULT_SCENE, // which 3D world is showing, see scene/scenes/catalog.js
   roseColor: 'crimson',
-  roseStyle: 'code', // code (made of its own source code, after FORM//FLUX) | classic
+  roseStyle: 'code', // centrepiece: code | butterfly | cherry | bouquet (code sculptures, after FORM//FLUX) | classic
   atmosphere: 'midnight',
   particles: true,
   shootingStars: true,

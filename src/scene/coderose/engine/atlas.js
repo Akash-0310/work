@@ -7,6 +7,7 @@ export const CELL = 1.3 // atlas cell / font size
 export const SOLID = 95 // extra layer after printable ASCII
 export const DENSE = '@#%&$8WM' // strongest light
 export const SPARSE = '+=<>{}[]' // deepest shade
+export const RAMP = '.:=+*#%@' // shade to light, for parts whose characters light picks
 const COLS = 16
 const ROWS = 6
 const PX = 64 // pixels per cell

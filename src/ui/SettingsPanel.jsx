@@ -10,6 +10,7 @@ import { getScene, SCENES } from '../scene/scenes/catalog'
 import { GALLERY_MODES } from './MemoriesPanel'
 import { ScenePicker } from './ScenesPanel'
 import { Panel, Range, Section, Switch } from './Panel'
+import { SCULPTURES } from '../scene/coderose/episodes'
 
 function Row({ label, hint, children }) {
   return (
@@ -69,12 +70,9 @@ export default function SettingsPanel() {
 
       {rose && (
         <>
-      <Section label="Rose style">
+      <Section label="Centrepiece">
         <div className="modes">
-          {[
-            { id: 'code', label: 'Code rose' },
-            { id: 'classic', label: 'Classic' },
-          ].map((m) => (
+          {[...SCULPTURES, { id: 'classic', label: 'Classic rose' }].map((m) => (
             <button
               key={m.id}
               className={`mode ${s.roseStyle === m.id ? 'is-active' : ''}`}
@@ -87,6 +85,7 @@ export default function SettingsPanel() {
         </div>
       </Section>
 
+      {['code', 'classic'].includes(s.roseStyle) && (
       <Section label="Rose colour">
         <div className="swatches">
           {Object.entries(ROSE_COLORS).map(([id, c]) => (
@@ -101,6 +100,7 @@ export default function SettingsPanel() {
           ))}
         </div>
       </Section>
+      )}
 
       <Section label="Memories animation">
         <div className="modes">

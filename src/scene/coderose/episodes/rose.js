@@ -1,36 +1,29 @@
-// The code rose's shape: a port of FORM//FLUX's episodes/rose.py
-// (https://github.com/Sxnjiq/formflux, MIT, see LICENSE-formflux.txt).
+// FORM//FLUX 01, the rose: a port of FORM//FLUX's episodes/rose.py
+// (https://github.com/Sxnjiq/formflux, MIT, see ../LICENSE-formflux.txt).
 // Every part is a stack of curved sheets: P[n][nu][nv] points, stored flat as
 // x, y, z, w (w is unused) so one array feeds both the GPU texture and the sheets.
 // Axis u is the direction text runs, axis v stacks rows.
 
-export const PETALS = 42
+import { ROSE_COLORS } from '../../../lib/palettes'
+import { layoutParts, lerp, lin, smooth } from '../engine/math'
+import shaderSource from '../engine/shaders.js?raw'
+import sculptureSource from '../engine/Sculpture.jsx?raw'
+import typesetSource from '../engine/typeset.js?raw'
+import roseSource from './rose.js?raw'
+
+const PETALS = 42
 const GOLDEN = Math.PI * (3 - Math.sqrt(5))
 // the original stem starts at -1.95; ours reaches down to the moonlit ground
-export const STEM_FROM = -2.42
-
-export const lerp = (a, b, k) => a + (b - a) * k
-export const smooth = (a, b, x) => {
-  let k = (x - a) / (b - a)
-  k = k < 0 ? 0 : k > 1 ? 1 : k
-  return k * k * (3 - 2 * k)
-}
-const lin = (a, b, n, i) => (n === 1 ? a : a + ((b - a) * i) / (n - 1))
+const STEM_FROM = -2.42
 
 /** The parts, in drawing order, with their grid shapes and look (Part in the original). */
-export const PARTS = [
+const PARTS = [
   { name: 'petals', material: 'petal', n: PETALS, nu: 44, nv: 36, glyph: 0.031, lift: 1.0 },
   { name: 'stem', material: 'leaf', n: 1, nu: 90, nv: 18, glyph: 0.03, lift: 1.5 },
   { name: 'leaves', material: 'leaf', n: 3, nu: 70, nv: 25, glyph: 0.031, lift: 1.0 },
   { name: 'sepals', material: 'leaf', n: 5, nu: 30, nv: 11, glyph: 0.027, lift: 1.0 },
 ]
-let offset = 0
-for (const p of PARTS) {
-  p.offset = offset // first vertex of this part in the shared array
-  p.count = p.n * p.nu * p.nv
-  offset += p.count
-}
-export const VERTICES = offset
+const VERTICES = layoutParts(PARTS)
 
 /** Petals on a golden-angle spiral, from bud to bloom. */
 function growPetals(out, base, bloom, t) {
@@ -195,10 +188,10 @@ function growSepals(out, base, bloom) {
 }
 
 /** Opening of the flower at time t of the original timeline (bud 0.16 .. bloom 1). */
-export const bloomAt = (t) => 0.16 + 0.84 * smooth(5.6, 11.4, t)
+const bloomAt = (t) => 0.16 + 0.84 * smooth(5.6, 11.4, t)
 
 /** The whole flower at time t, written into `out` (VERTICES * 4 floats). */
-export function pose(out, t, bloom = bloomAt(t)) {
+function pose(out, t, bloom = bloomAt(t)) {
   const breath = 0.012 * Math.sin(1.6 * t)
   const sway = 0.03 * Math.sin(0.9 * t)
   const [petals, stem, leaves, sepals] = PARTS
@@ -214,7 +207,7 @@ export function pose(out, t, bloom = bloomAt(t)) {
 }
 
 /** The second at which each vertex is typed, flat in part order. */
-export function births() {
+function births() {
   const out = new Float32Array(VERTICES)
   let o = 0
   for (let i = 0; i < PETALS; i++) {
@@ -231,7 +224,7 @@ export function births() {
 }
 
 /** 0 deep colour .. 1 pale colour, per vertex. */
-export function tones() {
+function tones() {
   const out = new Float32Array(VERTICES)
   const clip = (x) => (x < 0 ? 0 : x > 1 ? 1 : x)
   let o = 0
@@ -256,4 +249,54 @@ export function tones() {
       }
   for (let a = 0; a < 5 * 30 * 11; a++) out[o++] = 0.35
   return out
+}
+
+// shade, deep, pale: the rose episode's palette, kept exact for crimson
+const PETAL = [
+  [0.3, 0.0, 0.09],
+  [1.0, 0.02, 0.33],
+  [1.0, 0.47, 0.75],
+]
+const LEAF = [
+  [0.0, 0.1, 0.07],
+  [0.02, 0.3, 0.17],
+  [0.16, 0.56, 0.36],
+]
+const rgb = (hex) => {
+  const n = parseInt(hex.slice(1), 16)
+  return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255]
+}
+function petalPalette(id) {
+  if (!ROSE_COLORS[id] || id === 'crimson') return PETAL
+  const p = ROSE_COLORS[id]
+  return [rgb(p.base), rgb(p.body), rgb(p.sheen)]
+}
+
+/** Everything the engine needs to bring the rose to life. */
+export default function build() {
+  return {
+    parts: PARTS,
+    vertices: VERTICES,
+    palette: (color) => PARTS.map((p) => (p.material === 'petal' ? petalPalette(color) : LEAF)),
+    lights: { key: [-0.5, 0.95, 0.7], ambient: 0.42 },
+    lightTarget: [0, -0.3, 0],
+    restTime: 11,
+    cues: [
+      [0.0, roseSource, 'growStem'],
+      [1.3, roseSource, 'growLeaves'],
+      [2.8, roseSource, 'growPetals'],
+      [6.0, typesetSource, 'layText'],
+      [8.0, roseSource, 'pose'],
+      [10.0, shaderSource, 'drift'],
+      [12.2, sculptureSource, 'renderFrame'],
+    ],
+    pose: (out, t, extra = 0) => pose(out, t, bloomAt(t) + extra),
+    births,
+    tones,
+    // planted in the ground, leaning towards the viewer, turning slowly
+    place: { scale: 1.3, ground: STEM_FROM, tilt: 0.24, spin: 0.075, head: 0.35, hit: 1.25 },
+    colorable: true,
+    bloomable: true,
+    burstAt: 11.4,
+  }
 }
