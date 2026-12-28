@@ -57,6 +57,7 @@ function ReadySignal({ onReady }) {
 function Experience({ onReady }) {
   const quality = useApp(selectQuality)
   const wanted = getScene(useApp((s) => s.settings.scene)).id
+  const roseStyle = useApp((s) => s.settings.roseStyle)
   const [shown, setShown] = useState(wanted)
   const [veil, setVeil] = useState(false)
   const world = getScene(shown)
@@ -86,7 +87,7 @@ function Experience({ onReady }) {
           <World key={shown} quality={quality} />
           <ReadySignal key={`ready-${shown}`} onReady={onWorldReady} />
         </Suspense>
-        <Effects quality={quality} preset={world.effects} />
+        <Effects quality={quality} preset={(roseStyle === 'code' && world.codeEffects) || world.effects} />
         <ReadySignal onReady={onReady} />
       </Canvas>
       <div className={`scene-veil ${veil ? 'is-on' : ''}`} aria-hidden />

@@ -15,6 +15,8 @@ export const SCENES = [
     memories3d: true, // photos float around the rose; other worlds use the slideshow
     load: () => import('./rose/RoseScene'),
     effects: { bloom: 1.05, threshold: 0.68, vignette: 0.75, noise: 0.12 },
+    // the code rose glows like FORM//FLUX: a light halo, characters stay crisp
+    codeEffects: { bloom: 0.55, threshold: 0.8, vignette: 0.75, noise: 0.08 },
   },
   // Rain Walk and Sunset Beach are built (jungle/, beach/) but hidden for now:
   // move them from HIDDEN_SCENES back into this list to bring them back.

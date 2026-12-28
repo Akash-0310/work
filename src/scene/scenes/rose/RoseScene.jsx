@@ -9,6 +9,7 @@ import MemoryGallery from '../../MemoryGallery'
 import Moon from '../../Moon'
 import { MoonStream, Particles } from '../../Particles'
 import Rose from '../../rose/Rose'
+import CodeRose from '../../coderose/CodeRose'
 import ShootingStars from '../../ShootingStars'
 import { Clouds, SkyDome, Stars } from '../../Sky'
 import Atmosphere from '../shared/Atmosphere'
@@ -92,6 +93,7 @@ function FogTint() {
 export default function RoseScene({ quality }) {
   const particles = useApp((s) => s.settings.particles)
   const shootingStars = useApp((s) => s.settings.shootingStars)
+  const roseStyle = useApp((s) => s.settings.roseStyle)
 
   return (
     <>
@@ -105,7 +107,7 @@ export default function RoseScene({ quality }) {
       <Suspense fallback={null}>
         <MoonlightEnvironment />
         <Moon />
-        <Rose quality={quality} />
+        {roseStyle === 'code' ? <CodeRose quality={quality} /> : <Rose quality={quality} />}
         <Ground quality={quality} />
       </Suspense>
       {particles && <Particles quality={quality} />}

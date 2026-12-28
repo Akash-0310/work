@@ -69,6 +69,24 @@ export default function SettingsPanel() {
 
       {rose && (
         <>
+      <Section label="Rose style">
+        <div className="modes">
+          {[
+            { id: 'code', label: 'Code rose' },
+            { id: 'classic', label: 'Classic' },
+          ].map((m) => (
+            <button
+              key={m.id}
+              className={`mode ${s.roseStyle === m.id ? 'is-active' : ''}`}
+              onClick={() => update({ roseStyle: m.id })}
+              aria-pressed={s.roseStyle === m.id}
+            >
+              {m.label}
+            </button>
+          ))}
+        </div>
+      </Section>
+
       <Section label="Rose colour">
         <div className="swatches">
           {Object.entries(ROSE_COLORS).map(([id, c]) => (
