@@ -94,3 +94,9 @@ button:focus-visible { outline: 2px solid #ffd396; outline-offset: 6px; border-r
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* narrow screens: stay clear of the host's badge in the bottom right corner */
+@media (max-width: 700px) {
+  .night { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+  .reading { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
+}
