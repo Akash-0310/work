@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import { levels } from '../audio/engine'
 import { useApp } from '../store/useApp'
 import { useLibrary } from '../store/useLibrary'
-import { NOISE } from './glsl'
+import { NOISE, noiseUniform } from './glsl'
 import { layoutFor, live } from './live'
 import { stepTurn } from './Turntable'
 
@@ -319,8 +319,8 @@ export default function Moon() {
     const to = new THREE.Vector3(0, 1.2, 7).sub(moonPos).normalize()
     return { yaw: -Math.PI / 2 + Math.atan2(to.x, to.z), pitch: Math.asin(-to.y) }
   }, [moonPos])
-  const haloU = useMemo(() => ({ uIntensity: { value: 1 }, uTime: { value: 0 }, uColor: { value: new THREE.Color('#c8d4ff') } }), [])
-  const beamU = useMemo(() => ({ uIntensity: { value: 0.05 }, uTime: { value: 0 }, uColor: { value: new THREE.Color('#c8d4ff') } }), [])
+  const haloU = useMemo(() => ({ uNoise: noiseUniform, uIntensity: { value: 1 }, uTime: { value: 0 }, uColor: { value: new THREE.Color('#c8d4ff') } }), [])
+  const beamU = useMemo(() => ({ uNoise: noiseUniform, uIntensity: { value: 0.05 }, uTime: { value: 0 }, uColor: { value: new THREE.Color('#c8d4ff') } }), [])
 
   // beam: an open cone from the moon toward the rose
   const beam = useMemo(() => {

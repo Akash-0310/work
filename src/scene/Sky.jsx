@@ -1,7 +1,7 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
-import { NOISE } from './glsl'
+import { NOISE, noiseUniform } from './glsl'
 import { live } from './live'
 
 const skyVert = /* glsl */ `
@@ -109,6 +109,7 @@ export function SkyDome() {
   const camera = useThree((s) => s.camera)
   const uniforms = useMemo(
     () => ({
+      uNoise: noiseUniform,
       uZenith: { value: live.zenith },
       uMid: { value: live.mid },
       uHorizon: { value: live.horizon },
@@ -182,13 +183,16 @@ uniform vec3 uMoonPos, uTint, uLight;
 varying vec2 vUv; varying vec3 vWorld;
 ${NOISE}
 void main(){
+  // edges first: most of each plane is faded out, and those pixels need no noise at all
+  float mask = smoothstep(0.0, 0.3, vUv.y) * smoothstep(1.0, 0.55, vUv.y) * smoothstep(0.0, 0.18, vUv.x) * smoothstep(1.0, 0.82, vUv.x);
+  // the planes reach below the horizon: keep clouds above it, as seen from the eye
+  mask *= smoothstep(0.005, 0.05, normalize(vWorld - cameraPosition).y);
+  if (mask < 0.004) discard;
   vec2 p = vUv * vec2(uScale * 3.2, uScale) + vec2(uTime * uSpeed + uSeed, uSeed * 0.3);
   float warp = vnoise(p * 0.55 + vec2(uTime * 0.006, 0.0)) * 0.6 + vnoise(p * 1.1) * 0.3;
   float n = fbm(p + warp * 1.3);
   float a = smoothstep(uThreshold, uThreshold + 0.35, n);
-  a *= smoothstep(0.0, 0.3, vUv.y) * smoothstep(1.0, 0.55, vUv.y) * smoothstep(0.0, 0.18, vUv.x) * smoothstep(1.0, 0.82, vUv.x);
-  // the planes reach below the horizon: keep clouds above it, as seen from the eye
-  a *= smoothstep(0.005, 0.05, normalize(vWorld - cameraPosition).y);
+  a *= mask;
   float lit = exp(-distance(vWorld.xy, uMoonPos.xy) * 0.055);
   vec3 col = mix(uTint, uLight, 0.08 + lit * 0.7) * (0.22 + n * 0.38);
   // silver lining on thin edges near the moon
@@ -200,6 +204,7 @@ void main(){
 function CloudLayer({ position, size, scale, speed, opacity, seed, threshold = 0.48 }) {
   const uniforms = useMemo(
     () => ({
+      uNoise: noiseUniform,
       uTime: { value: 0 },
       uOpacity: { value: opacity },
       uScale: { value: scale },
@@ -246,6 +251,7 @@ void main(){
 function Mist({ y, opacity, z = -4, size = [60, 50] }) {
   const uniforms = useMemo(
     () => ({
+      uNoise: noiseUniform,
       uTime: { value: 0 },
       uOpacity: { value: opacity },
       uMoonGlow: { value: 1 },
@@ -262,7 +268,8 @@ function Mist({ y, opacity, z = -4, size = [60, 50] }) {
     uniforms.uColor.value.copy(live.horizon).lerp(live.particle, 0.12).multiplyScalar(0.9)
   })
   return (
-    <mesh position={[0, y, z]} rotation-x={-Math.PI / 2} renderOrder={2}>
+    // layer 1: left out of the lake's mirror (it lies on the water, see Ground)
+    <mesh position={[0, y, z]} rotation-x={-Math.PI / 2} renderOrder={2} layers={1}>
       <planeGeometry args={size} />
       <shaderMaterial vertexShader={cloudVert} fragmentShader={mistFrag} uniforms={uniforms} transparent depthWrite={false} />
     </mesh>

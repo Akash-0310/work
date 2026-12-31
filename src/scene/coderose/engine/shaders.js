@@ -19,13 +19,27 @@ float sm(float a, float b, float x) {   // smooth() of the original, edges in an
 }
 `
 
-export const LETTER_VS = /* glsl */ `
+// One texel per character: where it is, how it lies and how it is lit, worked out
+// once per frame. The quads (drawn for the screen and again for the lake's mirror)
+// only read the result, instead of repeating all of this for each of their corners.
+export const RESOLVE_VS = /* glsl */ `
+void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }
+`
+
+export const RESOLVE_FS = /* glsl */ `
 ${COMMON}
-attribute vec4 a_corner;   // the 4 vertices around the character
-attribute vec4 a_weight;   // and their bilinear weights
-attribute vec4 a_a;        // scale, char, part, seed
-attribute vec4 a_b;        // birth, tone, release, typed x (pixels)
-attribute vec4 a_c;        // gain, rest spacing along u and v, -
+layout(location = 0) out vec4 o_pos;    // centre, character
+layout(location = 1) out vec4 o_right;  // sides of the quad, alpha
+layout(location = 2) out vec4 o_up;
+layout(location = 3) out vec4 o_color;
+uniform sampler2D u_corner, u_weight, u_a, u_b, u_c;
+uniform float u_count;
+uniform mat4 u_modelView, u_projection;
+vec4 a_corner;   // the 4 vertices around the character
+vec4 a_weight;   // and their bilinear weights
+vec4 a_a;        // scale, char, part, seed
+vec4 a_b;        // birth, tone, release, typed x (pixels)
+vec4 a_c;        // gain, rest spacing along u and v, -
 
 uniform sampler2D u_shadow;
 uniform mat4 u_lightVP;
@@ -42,9 +56,6 @@ uniform vec3 u_srcBase, u_srcRight;
 uniform float u_srcScale;
 uniform sampler2D u_depth;  // view depth of the dark sheets, minus u_zRef
 uniform float u_zRef, u_scale, u_hollow;
-
-varying vec2 v_uv;
-varying vec4 v_color;
 
 const float FLIGHT = 0.95;  // seconds from the typed line to the surface
 
@@ -93,11 +104,18 @@ vec3 drift(float age, vec3 home, vec3 normal, float seed, float t) {
     return home + push + rise + wind;
 }
 
-void hide() { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); v_color = vec4(0.0); v_uv = vec2(0.0); }
+void hide() { o_pos = o_right = o_up = o_color = vec4(0.0); }
 
 vec3 display(vec3 c) { return pow(max(c, 0.0), vec3(2.2)); }   // the original writes straight to the screen
 
 void main() {
+    ivec2 cell = ivec2(gl_FragCoord.xy);
+    if (float(cell.y) * u_posW + float(cell.x) >= u_count) { hide(); return; }
+    a_corner = texelFetch(u_corner, cell, 0);
+    a_weight = texelFetch(u_weight, cell, 0);
+    a_a = texelFetch(u_a, cell, 0);
+    a_b = texelFetch(u_b, cell, 0);
+    a_c = texelFetch(u_c, cell, 0);
     float seed = a_a.w, birth = a_b.x, t = u_time;
     // fly each character from where it is typed to its home on the surface
     float k = clamp((t - birth) / FLIGHT, 0.0, 1.0);
@@ -158,10 +176,10 @@ void main() {
     T2 = length(T2) > 1e-6 ? normalize(T2) : normalize(cross(N2, vec3(0.0, 1.0, 0.1)));
     vec3 B2 = cross(N2, T2);
 
-    vec4 clip = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
+    vec4 clip = u_projection * u_modelView * vec4(pos, 1.0);
     vec2 uv = clip.xy / clip.w * 0.5 + 0.5;
-    float z = -(modelViewMatrix * vec4(pos, 1.0)).z / u_scale;
-    vec2 perUnit = 0.5 * vec2(projectionMatrix[0][0], projectionMatrix[1][1]) / max(z, 0.1);
+    float z = -(u_modelView * vec4(pos, 1.0)).z / u_scale;
+    vec2 perUnit = 0.5 * vec2(u_projection[0][0], u_projection[1][1]) / max(z, 0.1);
 
     // whole characters are hidden, never cut
     float seen = 0.0;
@@ -210,19 +228,37 @@ void main() {
     color *= gain * (1.0 + 1.6 * spark * u_life) * u_boost;
 
     float size = scale * u_cell * mix(0.92, 1.10, smoothstep(0.2, 1.1, lit));
-    vec3 world = pos + V * 0.012 + (T2 * position.x + B2 * position.y) * size;
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(world, 1.0);
     alpha *= seen * smoothstep(0.02, 0.22, facing + loose) * u_fade;
     if (alpha < 0.004) { hide(); return; }
-
-    // the character's cell in a 16 x 6 atlas
-    vec2 cell = vec2(mod(ch, 16.0), floor(ch / 16.0));
-    vec2 inCell = vec2(position.x + 0.5, 0.5 - position.y);
-    v_uv = vec2((cell.x + inCell.x) / 16.0, 1.0 - (cell.y + inCell.y) / 6.0);
     color = display(color);
     // a NaN here would spread through the bloom over the whole screen
     if (any(isnan(color)) || isnan(alpha)) { hide(); return; }
-    v_color = vec4(min(color, vec3(8.0)), alpha);
+    o_pos = vec4(pos + V * 0.012, ch);
+    o_right = vec4(T2 * size, alpha);
+    o_up = vec4(B2 * size, 0.0);
+    o_color = vec4(min(color, vec3(8.0)), 1.0);
+}
+`
+
+export const LETTER_VS = /* glsl */ `
+uniform highp sampler2D u_rPos, u_rRight, u_rUp, u_rColor;
+uniform float u_posW;
+varying vec2 v_uv;
+varying vec4 v_color;
+void main() {
+    int w = int(u_posW);
+    ivec2 at = ivec2(gl_InstanceID % w, gl_InstanceID / w);
+    vec4 right = texelFetch(u_rRight, at, 0);
+    if (right.w < 0.004) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); v_color = vec4(0.0); v_uv = vec2(0.0); return; }
+    vec4 pos = texelFetch(u_rPos, at, 0);
+    vec3 world = pos.xyz + right.xyz * position.x + texelFetch(u_rUp, at, 0).xyz * position.y;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(world, 1.0);
+    // the character's cell in a 16 x 6 atlas
+    float ch = floor(pos.w + 0.5);
+    vec2 cell = vec2(mod(ch, 16.0), floor(ch / 16.0));
+    vec2 inCell = vec2(position.x + 0.5, 0.5 - position.y);
+    v_uv = vec2((cell.x + inCell.x) / 16.0, 1.0 - (cell.y + inCell.y) / 6.0);
+    v_color = vec4(texelFetch(u_rColor, at, 0).rgb, right.w);
 }
 `
 

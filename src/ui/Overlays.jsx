@@ -270,7 +270,11 @@ export function CinematicControls() {
   )
 }
 
+// what a tap does, for centrepieces that are not a rose
+const INVITES = { garden: 'touch the garden to wake it', universe: 'touch the sun to stir the words' }
+
 export function Hint() {
+  const invite = INVITES[useApp((st) => st.settings.roseStyle)]
   const sceneId = useApp((s) => s.settings.scene)
   const scene = getScene(sceneId)
   const [show, setShow] = useState(true)
@@ -291,7 +295,7 @@ export function Hint() {
           exit={{ opacity: 0 }}
           transition={{ delay: 1.6, duration: 1.4 }}
         >
-          {scene.hint}
+          {invite ? scene.hint.replace('touch the rose to make it bloom', invite) : scene.hint}
         </motion.div>
       )}
     </AnimatePresence>

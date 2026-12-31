@@ -72,7 +72,7 @@ export default function SettingsPanel() {
         <>
       <Section label="Centrepiece">
         <div className="modes">
-          {[{ id: 'classic', label: 'Classic rose' }, ...SCULPTURES].map((m) => (
+          {[{ id: 'classic', label: 'Classic rose' }, ...SCULPTURES, { id: 'garden', label: 'Her garden' }, { id: 'universe', label: 'I miss you' }].map((m) => (
             <button
               key={m.id}
               className={`mode ${s.roseStyle === m.id ? 'is-active' : ''}`}

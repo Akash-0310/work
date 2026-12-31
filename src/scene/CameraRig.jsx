@@ -12,7 +12,7 @@ const TURN_PITCH = Math.PI / 6 // 30°
  */
 export default function CameraRig() {
   const { camera, gl, size } = useThree()
-  const s = useRef({ az: 0, el: 0, zoom: 1, taz: 0, tel: 0, tzoom: 1, px: 0, py: 0, lastInput: 0 })
+  const s = useRef({ az: 0, el: 0, zoom: 1, pull: 1, taz: 0, tel: 0, tzoom: 1, px: 0, py: 0, lastInput: 0 })
   const pointers = useRef(new Map())
   const pinch = useRef(0)
 
@@ -82,7 +82,11 @@ export default function CameraRig() {
     }
     const wheel = (e) => {
       e.preventDefault()
-      st.tzoom = THREE.MathUtils.clamp(st.tzoom * (1 + Math.sign(e.deltaY) * 0.08), 0.6, 1.45)
+      // in proportion to the scroll: a mouse notch is one step (~8%), a trackpad's many
+      // small events add up to a smooth glide instead of a full step each
+      const unit = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? window.innerHeight : 1
+      const px = THREE.MathUtils.clamp(e.deltaY * unit * (e.ctrlKey ? 6 : 1), -240, 240) // ctrl: trackpad pinch
+      st.tzoom = THREE.MathUtils.clamp(st.tzoom * Math.exp(px * 0.0008), 0.6, 1.45)
       st.lastInput = performance.now()
     }
     dom.addEventListener('pointerdown', down)
@@ -143,9 +147,11 @@ export default function CameraRig() {
     const galleryPull = gallery.open && gallery.mode === 'orbit' ? 1.22 : 1
     st.az = THREE.MathUtils.damp(st.az, az + st.px * 0.06, 2.2, dt)
     st.el = THREE.MathUtils.damp(st.el, el - st.py * 0.035, 2.2, dt)
-    st.zoom = THREE.MathUtils.damp(st.zoom, st.tzoom * galleryPull * (cinematic ? 1.05 + Math.sin(t * 0.08) * 0.05 : 1), 2, dt)
+    // your own zoom follows the hand closely; the scene's own moves stay slow
+    st.zoom = THREE.MathUtils.damp(st.zoom, st.tzoom, 9, dt)
+    st.pull = THREE.MathUtils.damp(st.pull, galleryPull * (cinematic ? 1.05 + Math.sin(t * 0.08) * 0.05 : 1), 2, dt)
 
-    const R = layout.radius * st.zoom
+    const R = layout.radius * st.zoom * st.pull
     const baseEl = Math.atan2(CAM_Y - TARGET_Y, layout.radius)
     const e = baseEl + st.el
     target.current.set(0, TARGET_Y + (galleryPull > 1 ? 0.15 : 0), 0)

@@ -58,7 +58,7 @@ export function glyphAtlas() {
   texture.generateMipmaps = true
   texture.minFilter = THREE.LinearMipmapLinearFilter
   texture.magFilter = THREE.LinearFilter
-  texture.anisotropy = 8
+  texture.anisotropy = 4
   texture.colorSpace = THREE.NoColorSpace
   loadFont().then((ok) => {
     if (!ok) return

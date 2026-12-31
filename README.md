@@ -86,6 +86,9 @@ Without ffmpeg the files are copied unchanged, so download MP3s at 128–192 kbp
   - Morph targets blend between the closed and bloomed shapes.
   - The material is a velvet `MeshPhysicalMaterial` with sheen, a painted vein texture and baked ambient occlusion.
   - The stem is a tapered tube with thorns and serrated compound leaves.
+- **Her garden** (`src/scene/garden/`, a centrepiece in Settings): a floating island of flowers that light up at night, with grass, fireflies and butterflies. The flower pictures and their look come from [Her Garden](https://github.com/Argupta99/creative-code-reels/tree/main/her-garden) by Arpita Tech AI (@arpita_techai), ISC licence; see `public/garden/CREDIT.txt`.
+- **I miss you** (`src/scene/universe/`, a centrepiece in Settings): a sun with orbits written in ten languages; edit `PHRASES` in `Universe.jsx` to change the words. After [i-miss-you-universe](https://github.com/Argupta99/creative-code-reels/tree/main/i-miss-you-universe) by Arpita Tech AI (@arpita_techai).
+- **The New Year card** (`/midnight`, `src/midnight/`): a countdown made of stars and a letter that stays sealed until midnight, India time. In dev, `/midnight/?left=15` starts 15 seconds before midnight and `?left=0` just after. Dog photos are credited in `public/midnight-dogs/CREDIT.txt`.
 - **The moon:** the lunar surface (maria, lit crater rims, ray systems) is painted procedurally at startup. It has a shader halo with rotating rays and a volumetric moonbeam reaching down toward the rose.
 - **The sky:**
   - A gradient dome with an fbm nebula, a faint Milky Way band and moonlight scattering.

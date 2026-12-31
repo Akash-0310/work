@@ -3,12 +3,18 @@ import { persist } from 'zustand/middleware'
 import { DEFAULT_SCENE, getScene } from '../scene/scenes/catalog'
 
 /** The quality tier actually in use (resolves 'auto'). */
-export const selectQuality = (s) => (s.settings.quality === 'auto' ? s.autoQuality : s.settings.quality)
+export const selectQuality = (s) => {
+  const q = selectResolution(s)
+  return q === 'minimum' ? 'low' : q
+}
+
+/** The same, telling apart 'minimum': the low tier with fewer pixels, for chips that are throttling. */
+export const selectResolution = (s) => (s.settings.quality === 'auto' ? s.autoQuality : s.settings.quality)
 
 export const DEFAULT_SETTINGS = {
   scene: DEFAULT_SCENE, // which 3D world is showing, see scene/scenes/catalog.js
   roseColor: 'crimson',
-  roseStyle: 'code', // centrepiece: code | butterfly | bouquet (code sculptures, after FORM//FLUX) | classic
+  roseStyle: 'code', // centrepiece: code | butterfly (code sculptures, after FORM//FLUX) | garden | universe | classic
   atmosphere: 'midnight',
   particles: true,
   shootingStars: true,
@@ -32,16 +38,33 @@ export const DEFAULT_SETTINGS = {
 
 let toastId = 0
 
+/** What the graphics chip can take, by name: core counts say nothing about it. Null when unknown. */
+function tierByGraphics() {
+  try {
+    const gl = document.createElement('canvas').getContext('webgl2')
+    const info = gl.getExtension('WEBGL_debug_renderer_info')
+    const name = gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER)
+    gl.getExtension('WEBGL_lose_context')?.loseContext()
+    if (/swiftshader|llvmpipe|intel.*\bu?hd\b/i.test(name)) return 'low'
+    if (/intel(?!.*\barc\b)/i.test(name)) return 'balanced'
+  } catch {
+    // no WebGL 2, or the browser hides the name: the frame rate decides
+  }
+  return null
+}
+
 /** First guess for 'auto' quality before any frames are measured. */
 function guessQuality() {
   if (typeof window === 'undefined') return 'high'
+  const known = tierByGraphics()
+  if (known) return known
   const touch = matchMedia('(pointer: coarse)').matches
   const cores = navigator.hardwareConcurrency || 4
   if (touch && Math.min(screen.width, screen.height) < 820) return 'balanced'
   return cores >= 8 ? 'high' : 'balanced'
 }
 
-const TIERS = ['high', 'balanced', 'low']
+const TIERS = ['high', 'balanced', 'low', 'minimum']
 
 export const useApp = create(
   persist(
@@ -123,8 +146,8 @@ export const useApp = create(
     }),
     {
       name: 'moonlit-rose:settings',
-      version: 4,
-      partialize: (s) => ({ settings: s.settings, mood: s.mood, autoQuality: s.autoQuality }),
+      version: 6,
+      partialize: (s) => ({ settings: s.settings, mood: s.mood, autoQuality: s.autoQuality === 'minimum' ? 'low' : s.autoQuality }), // a hot laptop cools down: minimum lasts one visit
       migrate: (state, version) => {
         // v1 defaulted to a fixed 'high' tier; move everyone to adaptive quality
         if (version < 2 && state?.settings?.quality === 'high') state.settings.quality = 'auto'
@@ -133,6 +156,10 @@ export const useApp = create(
         if (version < 3 && st && ['jungle', 'beach'].includes(st.scene) && ['rain', 'waves'].includes(st.ambient)) st.ambient = null
         // v3 could still carry that ambience into the rose world: start everyone from silence once
         if (version < 4 && st) st.ambient = null
+        // v4 judged devices by the old, much heavier renderer: let them be measured afresh
+        if (version < 5 && state) delete state.autoQuality
+        // the bouquet is no longer offered
+        if (version < 6 && st?.roseStyle === 'bouquet') st.roseStyle = DEFAULT_SETTINGS.roseStyle
         return state
       },
       merge: (persisted, current) => ({

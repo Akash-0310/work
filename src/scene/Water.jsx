@@ -2,7 +2,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js'
-import { NOISE } from './glsl'
+import { NOISE, noiseUniform } from './glsl'
 import { live } from './live'
 
 // The lake: a real planar mirror (the scene drawn again from below the water),
@@ -145,6 +145,7 @@ export default function Water({ quality, y, size = 600 }) {
         textureMatrix: { value: new THREE.Matrix4() },
         color: { value: new THREE.Color() },
         uRipples: { value: ripples },
+        uNoise: { value: null }, // shared: set below, after the uniforms are cloned
         uTime: { value: 0 },
         uMoonGlow: { value: 1 },
         uFogNear: { value: 14 },
@@ -163,8 +164,23 @@ export default function Water({ quality, y, size = 600 }) {
     const mesh = mirror
       ? new Reflector(geo, { textureWidth: 512, textureHeight: 512, clipBias: 0.003, shader })
       : new THREE.Mesh(geo, new THREE.ShaderMaterial({ ...shader, uniforms: THREE.UniformsUtils.clone(shader.uniforms) }))
+    mesh.material.uniforms.uNoise = noiseUniform
     mesh.rotation.x = -Math.PI / 2
     mesh.position.y = y
+    // drawn before the sky, so the sky is only worked out where the water leaves it visible
+    mesh.renderOrder = -11
+    if (mirror) {
+      // Below 'high' the reflection is redrawn every other frame. The mirror keeps the view it
+      // was drawn from, so in between it stays in place on the water; the ripples hide the rest.
+      const reflect = mesh.onBeforeRender
+      let n = 0
+      mesh.onBeforeRender = (...args) => {
+        const { every, stale } = mesh.userData
+        if (n++ % (every || 1) && !stale) return
+        mesh.userData.stale = false
+        reflect(...args)
+      }
+    }
     return mesh
   }, [mirror, ripples, size, y])
 
@@ -178,6 +194,8 @@ export default function Water({ quality, y, size = 600 }) {
     if (!mirror) return
     const cap = quality === 'high' ? 1024 : 640 // longest side, so big screens don't pay more
     const k = Math.min(quality === 'high' ? 0.5 : 0.35, cap / (Math.max(width, height) * dpr))
+    water.userData.every = quality === 'high' ? 1 : 2
+    water.userData.stale = true // resizing empties the picture
     water.getRenderTarget().setSize(Math.round(width * dpr * k), Math.round(height * dpr * k))
   }, [water, mirror, quality, width, height, dpr])
 

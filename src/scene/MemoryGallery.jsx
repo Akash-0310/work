@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import { photoThumbUrl } from '../lib/sitePhotos'
 import { useApp } from '../store/useApp'
 import { useLibrary } from '../store/useLibrary'
-import { NOISE } from './glsl'
+import { NOISE, noiseUniform } from './glsl'
 import { live } from './live'
 
 /* ---------- texture cache (thumbnails only, disposed when photos are deleted) ---------- */
@@ -85,6 +85,7 @@ function MemoryCard({ photo, index, getPose, onPick }) {
   const entry = getTexture(photo)
   const uniforms = useMemo(
     () => ({
+      uNoise: noiseUniform,
       uMap: { value: entry.tex },
       uReady: { value: 0 },
       uReveal: { value: 0 },

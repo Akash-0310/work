@@ -1,0 +1,46 @@
+.scroll { width: min(640px, 100%); margin: auto; outline: none; text-align: center; color: #3a2210; }
+
+/* the wooden rods the parchment is wound on */
+.roller {
+  position: relative; z-index: 1; height: 26px; margin: 0 6px; border-radius: 13px;
+  background: linear-gradient(#5b3413, #b97a3c 32%, #8a5324 58%, #3c200a);
+  box-shadow: 0 8px 18px rgba(0, 0, 0, .45);
+}
+.roller::before, .roller::after {
+  content: ''; position: absolute; top: -4px; width: 16px; height: 34px; border-radius: 8px;
+  background: linear-gradient(#7d5516, #edc877 35%, #b5832f 60%, #5a390b);
+}
+.roller::before { left: -6px; }
+.roller::after { right: -6px; }
+
+.unroll { display: grid; grid-template-rows: 1fr; margin: -8px 14px; animation: unroll 3.2s .2s cubic-bezier(.45, .05, .25, 1) backwards; }
+@keyframes unroll { from { grid-template-rows: 0fr; } }
+.parchment {
+  min-height: 0; overflow: hidden;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='500' height='500'%3E%3Cfilter id='a' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012' numOctaves='5' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .27 0 0 0 0 .08 1.9 0 0 0 -.78'/%3E%3C/filter%3E%3Cfilter id='b' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.5 .08' numOctaves='2' seed='9' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .2 0 0 0 0 .05 .5 0 0 0 -.17'/%3E%3C/filter%3E%3Crect width='500' height='500' filter='url%28%23a%29'/%3E%3Crect width='500' height='500' filter='url%28%23b%29'/%3E%3C/svg%3E"),
+    linear-gradient(90deg, #b98d50, #e6cc98 9%, #efdcb1 50%, #e6cc98 91%, #b98d50);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='300' viewBox='0 0 16 300'%3E%3Cpath d='M4.0 0 L7.0 10 L8.1 22 L10.3 27 L9.3 32 L11.0 37 L7.9 44 L7.3 56 L4.5 63 L1.5 75 L4.6 80 L5.1 85 L2.0 97 L0.0 104 L0.0 111 L0.3 118 L0.7 128 L0.0 135 L0.0 142 L0.4 147 L0.4 154 L2.3 166 L2.9 178 L1.9 190 L3.9 197 L1.1 204 L1.3 214 L2.8 224 L3.6 234 L1.0 239 L0.0 251 L0.0 261 L0.0 273 L1.8 278 L0.7 288 L4.0 298 L4.0 300 L16 300 L16 0Z'/%3E%3C/svg%3E") left top / 16px 300px repeat-y, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='300' viewBox='0 0 16 300'%3E%3Cpath d='M12.0 0 L9.0 5 L7.6 17 L10.6 22 L9.6 32 L11.1 44 L8.5 56 L11.7 66 L12.7 78 L12.7 83 L10.9 90 L9.3 97 L10.0 109 L12.9 121 L13.5 133 L10.9 143 L8.5 155 L7.1 165 L5.8 175 L5.0 187 L7.8 194 L9.7 201 L13.0 208 L14.6 215 L16.0 220 L15.3 230 L12.2 240 L12.5 245 L13.2 257 L15.9 269 L16.0 281 L12.7 286 L12.0 298 L12.0 300 L0 300 L0 0Z'/%3E%3C/svg%3E") right top / 16px 300px repeat-y, linear-gradient(#000, #000) center / calc(100% - 31px) 100% no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='300' viewBox='0 0 16 300'%3E%3Cpath d='M4.0 0 L7.0 10 L8.1 22 L10.3 27 L9.3 32 L11.0 37 L7.9 44 L7.3 56 L4.5 63 L1.5 75 L4.6 80 L5.1 85 L2.0 97 L0.0 104 L0.0 111 L0.3 118 L0.7 128 L0.0 135 L0.0 142 L0.4 147 L0.4 154 L2.3 166 L2.9 178 L1.9 190 L3.9 197 L1.1 204 L1.3 214 L2.8 224 L3.6 234 L1.0 239 L0.0 251 L0.0 261 L0.0 273 L1.8 278 L0.7 288 L4.0 298 L4.0 300 L16 300 L16 0Z'/%3E%3C/svg%3E") left top / 16px 300px repeat-y, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='300' viewBox='0 0 16 300'%3E%3Cpath d='M12.0 0 L9.0 5 L7.6 17 L10.6 22 L9.6 32 L11.1 44 L8.5 56 L11.7 66 L12.7 78 L12.7 83 L10.9 90 L9.3 97 L10.0 109 L12.9 121 L13.5 133 L10.9 143 L8.5 155 L7.1 165 L5.8 175 L5.0 187 L7.8 194 L9.7 201 L13.0 208 L14.6 215 L16.0 220 L15.3 230 L12.2 240 L12.5 245 L13.2 257 L15.9 269 L16.0 281 L12.7 286 L12.0 298 L12.0 300 L0 300 L0 0Z'/%3E%3C/svg%3E") right top / 16px 300px repeat-y, linear-gradient(#000, #000) center / calc(100% - 31px) 100% no-repeat;
+}
+.words { padding: 46px clamp(30px, 9vw, 74px) 40px; font: 400 clamp(20px, 3.2vw, 22px)/1.5 'IM Fell English', Georgia, serif; }
+.words > * { animation: ink 1.1s both; }
+@keyframes ink { from { opacity: 0; filter: blur(3px); } }
+.words > :nth-child(-n + 4) { animation-delay: 1s; }
+.words > :nth-child(5) { animation-delay: 1.7s; }
+.words > :nth-child(6) { animation-delay: 2.3s; }
+.words > :nth-child(n + 7) { animation-delay: 2.9s; }
+
+.crown { display: block; width: 84px; margin: 0 auto 8px; }
+.words h2 { margin: 0; font: 700 clamp(46px, 11vw, 68px)/1.05 'UnifrakturCook', 'IM Fell English', serif; color: #7c1530; }
+.words p { margin: 0 0 1em; text-align: left; text-wrap: pretty; }
+.words .titles { margin: 8px 0 6px; text-align: center; font-size: 1.05em; line-height: 1.3; text-wrap: balance; }
+.words .dated { margin: 0 0 1.5em; padding-bottom: 1.3em; text-align: center; font-size: .88em; font-style: italic; line-height: 1.35; color: #5f3f1f; border-bottom: 3px double rgba(107, 68, 19, .55); text-wrap: balance; }
+.first::first-letter { float: left; padding: 5px 10px 0 0; font: 700 3.7em/.78 'UnifrakturCook', serif; color: #8f1734; }
+.words .decree { margin: 1.5em 0; padding: 14px 16px 16px; text-align: center; border: 1.5px solid rgba(124, 21, 48, .6); outline: 1.5px solid rgba(124, 21, 48, .35); outline-offset: 3px; text-wrap: balance; }
+.decree strong { display: block; margin-bottom: 4px; font: 700 1.45em/1.2 'UnifrakturCook', serif; color: #7c1530; }
+.words .wish { margin: 1.1em 0 .4em; text-align: center; font: 400 clamp(38px, 9vw, 54px)/1.1 'Great Vibes', cursive; color: #7c1530; text-wrap: balance; }
+.wish span { display: block; margin-top: 6px; font: 400 .95em/1.1 'IM Fell English', Georgia, serif; letter-spacing: .08em; } /* script capitals are hard to read */
+.seal { display: block; width: 74px; margin: 14px auto 0; transform: rotate(-9deg); filter: drop-shadow(0 3px 4px rgba(60, 20, 10, .4)); }
+
+.fold { margin: 24px 0 8px; padding: 8px 24px 10px; font: 600 19px 'Cormorant Garamond', serif; color: #fbf1e2; border: 1px solid rgba(255, 226, 190, .45); border-radius: 99px; background: rgba(10, 9, 28, .55); }

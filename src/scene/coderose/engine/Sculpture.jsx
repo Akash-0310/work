@@ -14,7 +14,7 @@ import { glowTexture } from '../../rose/textures'
 import { CELL, DENSE, RAMP, SPARSE, glyphAtlas, layers } from './atlas'
 import { smooth } from './math'
 import { TEX_W } from './prepare'
-import { DEPTH_FS, DEPTH_VS, LETTER_FS, LETTER_VS, SHADOW_FS, SHADOW_VS, SHEET_FS, SHEET_VS } from './shaders'
+import { DEPTH_FS, DEPTH_VS, LETTER_FS, LETTER_VS, RESOLVE_FS, RESOLVE_VS, SHADOW_FS, SHADOW_VS, SHEET_FS, SHEET_VS } from './shaders'
 
 const GROUND_Y = -3.45 // the moonlit ground, in scene units
 const DRIFT_CYCLE = 30 // the original drifts once; live sculptures repeat every 30 s
@@ -42,12 +42,25 @@ function assemble({ info, arrays }, color) {
   const letters = new THREE.InstancedBufferGeometry()
   letters.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, -0.5, 0, 0.5, -0.5, 0, -0.5, 0.5, 0, 0.5, 0.5, 0], 3))
   letters.setIndex([0, 1, 2, 2, 1, 3])
-  letters.setAttribute('a_corner', new THREE.InstancedBufferAttribute(corner, 4))
-  letters.setAttribute('a_weight', new THREE.InstancedBufferAttribute(weight, 4))
-  letters.setAttribute('a_a', new THREE.InstancedBufferAttribute(a, 4))
-  letters.setAttribute('a_b', new THREE.InstancedBufferAttribute(b, 4))
-  letters.setAttribute('a_c', new THREE.InstancedBufferAttribute(c, 4))
   letters.instanceCount = n
+  // what never changes about each character, one texel each
+  const rows = Math.ceil(n / TEX_W)
+  const perLetter = (data) => {
+    const full = new Float32Array(TEX_W * rows * 4)
+    full.set(data.length > full.length ? data.subarray(0, full.length) : data)
+    const t = new THREE.DataTexture(full, TEX_W, rows, THREE.RGBAFormat, THREE.FloatType)
+    t.needsUpdate = true
+    return t
+  }
+  const facts = [corner, weight, a, b, c].map(perLetter)
+  // and what is worked out for each of them every frame (see RESOLVE_FS)
+  const resolved = new THREE.WebGLRenderTarget(TEX_W, rows, {
+    count: 4,
+    type: THREE.FloatType,
+    minFilter: THREE.NearestFilter,
+    magFilter: THREE.NearestFilter,
+    depthBuffer: false,
+  })
 
   // the posed sheets live in a float texture, read by the characters and the sheets alike
   const posTex = new THREE.DataTexture(P, TEX_W, texH, THREE.RGBAFormat, THREE.FloatType)
@@ -104,8 +117,32 @@ function assemble({ info, arrays }, color) {
     blendDst: THREE.OneFactor,
     toneMapped: false,
     uniforms: {
-      ...shared,
+      u_posW: shared.u_posW,
       u_atlas: { value: atlas },
+      u_rPos: { value: resolved.textures[0] },
+      u_rRight: { value: resolved.textures[1] },
+      u_rUp: { value: resolved.textures[2] },
+      u_rColor: { value: resolved.textures[3] },
+    },
+  })
+  const resolveMat = new THREE.ShaderMaterial({
+    glslVersion: THREE.GLSL3,
+    vertexShader: RESOLVE_VS,
+    fragmentShader: RESOLVE_FS,
+    depthTest: false,
+    depthWrite: false,
+    blending: THREE.NoBlending,
+    toneMapped: false,
+    uniforms: {
+      ...shared,
+      u_corner: { value: facts[0] },
+      u_weight: { value: facts[1] },
+      u_a: { value: facts[2] },
+      u_b: { value: facts[3] },
+      u_c: { value: facts[4] },
+      u_count: { value: n },
+      u_modelView: { value: new THREE.Matrix4() },
+      u_projection: { value: new THREE.Matrix4() },
       u_shadow: { value: shadow.depthTexture },
       u_shadowOn: { value: 1 },
       u_gain: { value: new THREE.Vector4(lights.keyGain, lights.ambient, lights.rim, lights.through) },
@@ -158,6 +195,9 @@ function assemble({ info, arrays }, color) {
   depthMesh.matrixAutoUpdate = false
   const shadowScene = new THREE.Scene().add(caster)
   const depthScene = new THREE.Scene().add(depthMesh)
+  const resolveQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), resolveMat)
+  resolveQuad.frustumCulled = false
+  const resolveScene = new THREE.Scene().add(resolveQuad)
 
   // where it stands in the moonlit scene
   const place = info.place
@@ -174,7 +214,9 @@ function assemble({ info, arrays }, color) {
     spare: new Float32Array(P.length), // the buffer the worker fills while the other is shown
     letterMesh,
     sheetMesh,
-    letterMat,
+    resolveMat,
+    resolved,
+    resolveScene,
     shared,
     shadow,
     shadowScene,
@@ -192,7 +234,7 @@ function assemble({ info, arrays }, color) {
     pivotY,
     liftY,
     headY,
-    dispose: () => [letters, sheets, posTex, atlas, shadow, depth, letterMat, sheetMat, shadowMat, depthMat].forEach((d) => d.dispose()),
+    dispose: () => [letters, sheets, posTex, atlas, shadow, depth, resolved, ...facts, resolveQuad.geometry, resolveMat, letterMat, sheetMat, shadowMat, depthMat].forEach((d) => d.dispose()),
   }
 }
 
@@ -271,7 +313,7 @@ function Live({ sculpture, quality }) {
     const g = clock.current
     const I = live.intensity
     const t = g.t
-    const u = sculpture.letterMat.uniforms
+    const u = sculpture.resolveMat.uniforms
     const sh = sculpture.shared
     // the object at time t; a tap lets a rose open a little further
     g.extra = THREE.MathUtils.damp(g.extra, (live.bloom - 0.9) * 0.55, 2, dt)
@@ -345,6 +387,11 @@ function Live({ sculpture, quality }) {
     gl.clear(true, true, false)
     gl.render(sculpture.depthScene, cam)
     gl.setClearColor(clear, alpha)
+    // every character once, now that the sheets' depth is known
+    u.u_modelView.value.multiplyMatrices(cam.matrixWorldInverse, spin.matrixWorld)
+    u.u_projection.value.copy(cam.projectionMatrix)
+    gl.setRenderTarget(sculpture.resolved)
+    gl.render(sculpture.resolveScene, sculpture.shadowCam)
     gl.setRenderTarget(prev)
   }
 
@@ -363,7 +410,7 @@ function Live({ sculpture, quality }) {
     const kick = roseBloomAt ? Math.exp(-age * 2.4) * Math.sin(age * 9) * 0.05 : 0
     spinRef.current.scale.setScalar(place.scale * (1 + kick + bassT * 0.02))
     const hoverBoost = hovered.current ? 1 : 0
-    sculpture.letterMat.uniforms.u_boost.value = 1 + bassT * 0.25 + hoverBoost * 0.12 + Math.max(0, kick) * 3
+    sculpture.resolveMat.uniforms.u_boost.value = 1 + bassT * 0.25 + hoverBoost * 0.12 + Math.max(0, kick) * 3
     const f = floatRef.current
     const e = state.clock.elapsedTime
     const bob = place.hover !== undefined ? 1 : 0.4 // planted things barely move

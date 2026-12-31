@@ -1,0 +1,5 @@
+Flower pictures (flowers.webp, night-flowers.webp) and the look of the garden come from
+"Her Garden" by Arpita Tech AI (Instagram: @arpita_techai)
+https://github.com/Argupta99/creative-code-reels/tree/main/her-garden
+Licence: ISC, as stated in the project's package.json.
+The pictures are the originals, repacked losslessly; only fully hidden pixels were changed.

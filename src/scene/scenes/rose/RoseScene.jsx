@@ -1,6 +1,6 @@
 import { Environment, Lightformer } from '@react-three/drei'
 import { useFrame, useThree } from '@react-three/fiber'
-import { Suspense, useEffect, useRef } from 'react'
+import { lazy, Suspense, useEffect, useRef } from 'react'
 import { useApp } from '../../../store/useApp'
 import CameraRig from '../../CameraRig'
 import Ground from '../../Ground'
@@ -16,14 +16,18 @@ import { Clouds, SkyDome, Stars } from '../../Sky'
 import Atmosphere from '../shared/Atmosphere'
 import Turntable from '../../Turntable'
 
+// each loads only when chosen
+const Garden = lazy(() => import('../../garden/Garden'))
+const Universe = lazy(() => import('../../universe/Universe'))
+
 // The original world: a rose under the moon, with memories orbiting it.
 
-function Lights({ quality }) {
+function Lights({ quality, casts }) {
   const key = useRef()
   const moon = useRef()
   const rim = useRef()
   const scene = useThree((s) => s.scene)
-  const shadows = quality !== 'low'
+  const shadows = casts && quality !== 'low' // code sculptures bring their own shadow map
 
   useEffect(() => {
     const m = moon.current
@@ -102,7 +106,7 @@ export default function RoseScene({ quality }) {
       <Atmosphere color="#0a0f26" near={14} far={58} clear="#02030a" />
       <FogTint />
       <CameraRig />
-      <Lights quality={quality} />
+      <Lights quality={quality} casts={roseStyle === 'classic'} />
       <SkyDome />
       <Stars count={quality === 'low' ? 1600 : 2600} />
       <Clouds quality={quality} />
@@ -110,7 +114,18 @@ export default function RoseScene({ quality }) {
         <MoonlightEnvironment />
         <Moon />
         <Turntable>
-          {roseStyle === 'classic' ? <Rose quality={quality} /> : <Sculpture id={getSculpture(roseStyle) ? roseStyle : 'code'} quality={quality} />}
+          {/* its own Suspense: choosing the garden must not blank the moon and lake while it loads */}
+          <Suspense fallback={null}>
+            {roseStyle === 'classic' ? (
+              <Rose quality={quality} />
+            ) : roseStyle === 'garden' ? (
+              <Garden quality={quality} />
+            ) : roseStyle === 'universe' ? (
+              <Universe />
+            ) : (
+              <Sculpture id={getSculpture(roseStyle) ? roseStyle : 'code'} quality={quality} />
+            )}
+          </Suspense>
         </Turntable>
         <Ground quality={quality} />
       </Suspense>

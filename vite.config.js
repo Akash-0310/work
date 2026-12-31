@@ -1,5 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
@@ -31,6 +32,20 @@ function mediaFolders() {
       for (const kind of ['music', 'photos']) serveFolder(server, root, kind)
     },
   }
+}
+
+// The New Year card is its own small page (midnight/index.html). Hosts serve it at /midnight
+// by themselves; the dev and preview servers need the slash.
+function midnightPage() {
+  const slash = (server) => {
+    server.middlewares.use((req, res, next) => {
+      if (!/^\/midnight(\?|$)/.test(req.url)) return next()
+      res.statusCode = 302
+      res.setHeader('Location', req.url.replace('/midnight', '/midnight/'))
+      res.end()
+    })
+  }
+  return { name: 'midnight-page', configureServer: slash, configurePreviewServer: slash }
 }
 
 function serveFolder(server, root, kind) {
@@ -76,19 +91,38 @@ function serveFolder(server, root, kind) {
   })
 }
 
+// With no local copy of the songs or photos, dev passes them through from the live media site,
+// like the redirects in netlify.toml (keep the address the same in both).
+const MEDIA_SITE = 'https://rose-foru-media.netlify.app'
+
+function mediaProxy() {
+  const root = path.dirname(fileURLToPath(import.meta.url))
+  const proxy = {}
+  for (const kind of ['music', 'photos']) {
+    const local = [['public'], ['..', 'netlify-media'], ['dist']]
+    if (local.some((dir) => fs.existsSync(path.join(root, ...dir, kind)))) continue
+    proxy[`/${kind}/`] = { target: MEDIA_SITE, changeOrigin: true }
+  }
+  return proxy
+}
+
 export default defineConfig({
-  plugins: [react(), mediaFolders()],
-  server: { host: true, port: 5173 },
+  plugins: [react(), mediaFolders(), midnightPage()],
+  server: { host: true, port: 5173, proxy: mediaProxy() },
   preview: { host: true },
   // the code sculptures' pose worker loads each sculpture on demand
   worker: { format: 'es' },
   build: {
     chunkSizeWarningLimit: 1600,
     rollupOptions: {
+      input: { main: 'index.html', midnight: 'midnight/index.html' },
       output: {
-        manualChunks: {
-          three: ['three'],
-          r3f: ['@react-three/fiber', '@react-three/drei', '@react-three/postprocessing', 'postprocessing'],
+        manualChunks(id) {
+          // React and the small shared helpers on their own, so the midnight card
+          // does not fetch the 3D code
+          if (/node_modules\/(react|react-dom|scheduler)\/|commonjsHelpers|vite\/(preload-helper|modulepreload)/.test(id)) return 'react'
+          if (/node_modules\/three\/build\//.test(id)) return 'three'
+          if (/node_modules\/(@react-three|postprocessing|three|three-stdlib)\//.test(id)) return 'r3f'
         },
       },
     },
